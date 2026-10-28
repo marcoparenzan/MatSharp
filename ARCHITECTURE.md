@@ -1,0 +1,151 @@
+# MatSharp architecture
+
+Design decisions, with the *why*, so they can be revisited when the library is wired to NDSharp / Numbers.
+
+## 1. Overview
+
+A classic **tree-walking interpreter**, the same pipeline as PySharp:
+
+```text
+source ──► Lexer ──► tokens ──► Parser ──► AST ──► Interp ──► values
+                                                    ├─ Runtime (Mat, MCell, MStruct, MFunc, Indexer, Ops, LinAlg)
+                                                    ├─ Builtins (registered by name)
+                                                    └─ search path ──► .m function files / scripts
+```
+
+Public facade: **`MatEngine`** (one engine = one workspace; `Run` keeps variables between calls, which is what a REPL or a
+notebook kernel needs).
+
+## 2. Value model — `Runtime/Values.cs`
+
+| MATLAB | C# |
+|---|---|
+| numeric / logical / char array | `Mat`: `MClass Class`, `double[] Re`, `double[]? Im`, `int[] Dims`, **column-major** |
+| cell array | `MCell`: `MValue[] Data` |
+| struct array | `MStruct`: ordered field names → `MValue[]` per field (scalar struct = 1×1) |
+| function handle | `MFunc`: name, or `AnonFunc` AST + captured variables |
+
+**Decision — one `Mat` type for every numeric class, data stored as `double[]`.** `int8…uint64`, `single`, `logical` and `char`
+are a class tag over the same buffer; arithmetic runs in double and is *saturated/rounded to the class* afterwards
+(`Mat.Sat`). It keeps ~360 builtins single-path instead of one generic implementation per class. Cost: `int64`/`uint64`
+lose exactness above 2^53 (documented limitation); `single` is emulated by rounding to float after each operation.
+
+**Decision — own column-major storage instead of NDSharp's `NDArray`.** NDSharp is row-major with strided views; MATLAB's
+linear indexing, `reshape`, `A(:)` and `end` all depend on column-major order. Wrapping NDSharp would mean paying a
+re-layout on every operation or giving up views. NDSharp is used where it is the better implementation (FFT, linalg,
+plotting, frames, wavelets) through **bridge projects** that convert at the boundary — the same shape as
+`Numbers.NDSharp` in the Numbers repo. `MatSharpLib` itself has **zero dependencies**.
+
+**Decision — char is a number class.** `'abc'` is a 1×3 `Mat` of class `Char` with code points in `Re`; double-quoted strings
+are the same with a `DoubleQuoted` flag (Octave-style). No separate `string` class in v1.
+
+## 3. Copy-on-write — `MValue.Bound` / `Shared`
+
+MATLAB has value semantics, but `A(i,j) = x` inside a loop must not copy `A`. Values are mutable objects with two flags:
+binding a value to a variable/container sets `Bound`; binding an already-bound value sets `Shared`. An indexed store
+mutates in place only if the target is not `Shared`; otherwise it clones first. Literals cached in the AST are born
+`Shared`, so they are never mutated. Containers mark their children `Shared` when cloned, so nested stores
+(`s.a(3).b{2} = v`) copy only the path that is actually modified.
+
+## 4. Lexer — `Lexing/Lexer.cs`
+
+MATLAB is not context-free at the token level, so the lexer carries the context so the parser doesn't:
+
+* `'` is *transpose* after a value token (identifier, number, `)`, `]`, `}`, `'`) and a *string start* otherwise; inside
+  `[ ]` / `{ }` whitespace before `'` forces a string (`[a' b']` vs `['a' 'b']`).
+* Inside `[ ]` / `{ }` whitespace separates elements: a synthetic `,` is inserted when whitespace is followed by something that
+  starts a value (`[1 -2]` → two elements, `[1 - 2]` → one). Newlines become `;`. The `)` closing `@(x)` is not a value end,
+  so `{@(x) x+1, @(y) y}` works.
+* `end` inside any `(` or `{` is the `EndIdx` token (last index); elsewhere it is a block keyword.
+* Command syntax (`hold on`, `format long`, `close all`, …) is folded into one `Command` token when the word is in a fixed list
+  and appears at statement start.
+* `1.*x` lexes as `1 .* x` (a dot before `* / \ ^ '` is not part of the number).
+
+## 5. Parser — `Parsing/Parser.cs`
+
+Precedence (low→high): `||` `&&` `|` `&` comparisons, `:`, `+ -`, `* / \ .* ./ .\`, unary `+ - ~`, `^ .^ ' .'`.
+Unary minus is below power (`-2^2 = -4`) while the exponent accepts a sign (`2^-1`). Transpose and power share a level and
+associate left (`a^b'` = `(a^b)'`). Parenthesised expressions are kept as `Postfix("()")` nodes: they stop an expression
+from being an lvalue/cs-list, and let `func2str` print the original grouping. Statement terminators carry the print flag
+(`;` suppresses display). Functions without a terminating `end` (function files) end at the next `function` or EOF.
+
+## 6. Evaluation — `Interpretation/Interp.cs`
+
+* **Flow without exceptions.** `Exec` returns `Flow {Next, Break, Continue, Return}` instead of throwing — .NET exceptions
+  are ~100× slower and `break`/`return` sit in hot loops. (PySharp uses exceptions here; MATLAB code is loop-heavy.)
+* **Calls.** An identifier resolves to: variable → script-defined function → built-in → `.m` file on the search path
+  (current directory included). `a(...)` is an index if `a` is a variable, a call otherwise; the call/index decision is
+  therefore made at run time, as in MATLAB. Dotted names (`containers.Map(...)`) are resolved when the root is not a variable.
+* **`end`.** A stack of `(indexed value, position, count)` is pushed while evaluating index arguments; function-call arguments
+  do not push, so `x(min(end, 3))` binds `end` to `x`.
+* **cs-lists.** `c{:}`, `s.f` on a struct array, and `[...]`/`{...}`/call arguments expand multiple values.
+* **Assignment.** `AssignInto` recursively walks an accessor chain (`.f`, `(i)`, `{i}`), creating structs/cells on demand, with a
+  direct path for `A(i,j) = scalar` on an unshared real matrix (the case that dominates numeric loops).
+* **Errors.** `MatException` (identifier + message) is catchable by `try/catch`; the line number is attached while unwinding
+  (exception filter, no rethrow). Recursion is limited to 256 and the engine runs on a 256 MB stack thread.
+
+## 7. Numerics
+
+* **Broadcasting** is implemented once (`Ops.ZipRaw` + `BroadcastMap`) with fast paths for scalar/scalar, array/scalar and
+  equal shapes. Results narrow to real when all imaginary parts are zero (MATLAB behaviour).
+* **Integer classes** saturate and round half away from zero; mixing two different integer classes is an error.
+* **Linear algebra** (`LinAlg`, `LinAlgFns`): column-major LU with partial pivoting (`\`, `inv`, `det`), Householder QR
+  (least squares / minimum norm), one-sided Jacobi SVD (`svd`, `norm(A)`, `rank`, `cond`, `pinv`), cyclic Jacobi for
+  *symmetric* `eig`. General (non-symmetric and complex) `eig`, `roots` and `poly` come from the NDSharp bridge (`np.Eig`: complex Schur form by shifted QR); symmetric input stays on the Jacobi path, which returns ascending eigenvalues like MATLAB.
+* **printf** (`Printf.cs`) re-implements C `%d %i %u %f %e %g %x %o %c %s` with flags, width, precision, `*`, MATLAB's format
+  recycling over all arguments, and the "`%d` with a non-integer switches to `%e`/`%f`" rule.
+
+## 7b. Bridges: NDSharp and graphics
+
+`MatSharpLib` has no dependencies; NDSharp-backed features live in separate projects that register functions into an `Interp`.
+
+* **`MatSharpLib.NDSharp`** (`Bridge.ToNd` / `FromNd`): a real `Mat` becomes an `NDArray` **without copying** — NDSharp supports explicit
+  strides, so the column-major buffer is wrapped as a strided view (read-only use). Complex data is copied into a `Complex[]`. Results
+  come back as a new column-major `Mat`. FFTs run along MATLAB's default dimension (first non-singleton); `ifft` drops rounding-level
+  imaginary parts when the spectrum is conjugate-symmetric, as MATLAB does.
+* **`MatSharpLib.Plot`** keeps a `PlotSession` per engine (open figures, current axes, `hold` flags, handle table) and implements the MATLAB
+  functions over `NDSharp.Plot`. Image/contour data are converted to **row-major** (NDSharp.Plot's convention) at the boundary.
+  MATLAB-specific behaviour lives here, not in NDSharp: default colour order, `LineSpec`, `hold off` replacing axes content,
+  `quiver.m`'s autoscale (`0.9*sqrt(delx^2+dely^2)`), `imagesc` axis orientation, solid contour lines, 560x420 default figure.
+* **What went into NDSharp.Plot (2.6.x) so every language can share it:** `Quiver` (arrow field artist), `Figure.AddColorbar`
+  (previously buried in the Python binding) and a tick-at-the-axes-edge fix found while drawing the cavity. The "array → artist" glue
+  (`plot`, `imshow`, `bar`…) is still per-binding because it is entangled with each language's argument conventions
+  (kwargs vs LineSpec); a neutral fluent layer in NDSharp.Plot is the next step if a third binding needs the same code.
+
+## 8. Performance notes
+
+* The evaluator needs `TieredCompilation=false` in the host (set in `MatSharp.csproj` and the test project): with tiered JIT the
+  hot loops stay in tier-0 code for seconds — measured 5× slower on array operations. Library users embedding MatSharp in a
+  process they don't control can set `DOTNET_TieredPGO=0` for a smaller gain.
+* Vectorised code is the intended path: a 41×41 cavity to steady state (4413 steps, ~700 array statements per step) takes ~17 s.
+  Known next steps: avoid delegate calls for `+ - .* ./`, cache `Offsets` for repeated index shapes, fuse chains of elementwise
+  operations.
+
+## 9. Testing
+
+`MatSharpLib.Tests` — lexer cases, ~60 language-semantics cases (indexing, growth/deletion, copy-on-write, closures, cs-lists,
+printf, integer classes, complex numbers, errors, display) and the **Navier-Stokes benchmark** (see README). Each test states
+its expected value from MATLAB semantics, not from the implementation's output.
+
+## 10. Known deviations from MATLAB
+
+* Numeric display is an approximation of `format short` (scale factors, column splitting and complex matrices are simplified);
+  a logical scalar prints as `x = 1` (Octave style) rather than MATLAB's `x = logical 1`.
+* `rand`/`randn` use .NET's generator: sequences differ from MATLAB's Mersenne Twister for the same seed.
+* No `classdef`, no `containers.Map` yet, no file I/O beyond `fprintf` to stdout/stderr (see ROADMAP).
+* Graphics: PNG output only, no 3-D surfaces yet, `parula` is mapped to `viridis`, `LineWidth` is drawn as `1 + w` points to look like MATLAB's thin default.
+* `eig` order: symmetric → ascending; non-symmetric → ascending real part, conjugate pairs with the positive imaginary part first; `roots` → decreasing modulus. MATLAB's own order is LAPACK-defined and can differ for some inputs. Generalized `eig(A,B)` and complex linear solves (`\`) are not implemented.
+
+
+
+
+## Allineamento Science / MathemaSharp
+
+Output di compilazione: D:\Dev\BuildArtifacts\MatSharp; pacchetti: D:\Dev\NuGetLocalFeed.
+MatSharpLib.NDSharp usa NDSharp 2.8.0 e un riferimento sorgente alla libreria sorella MathemaSharp.LinearAlgebra.
+La rappresentazione del linguaggio resta Mat con buffer double column-major; non supporta ancora Decimal32/64/128.
+`NDSharpFunctions.Register` registra anche `mathema_solve(A,b)` e `mathema_rcond(A,b)`: adattatori real-double al solver con diagnostica condiviso.
+A deve essere 2D, b colonna, input reali. La copia preserva esplicitamente l'ordine column-major. Non modificano la semantica di backslash, indicizzazione da 1 o A(:).
+`mathema_rcond` richiede b perché usa la diagnostica completa, non è un sostituto universale della funzione MATLAB rcond.
+Ultima verifica: build Release senza warning/errori e 121 test passati, inclusi 3 test nuovi.
+Aperti: storage e operatori numerici generici nel linguaggio, Decimal, binding CLR, adattatore PlotSharp, kernel notebook e consumo NuGet del ponte.

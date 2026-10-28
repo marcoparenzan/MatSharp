@@ -1,0 +1,23 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The evaluator is a long-running hot loop: tiered JIT keeps it in slow tier-0 code for seconds (5x slower measured). -->
+    <TieredCompilation>false</TieredCompilation>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>matsharp</ToolCommandName>
+    <PackageId>MatSharp</PackageId>
+    <Version>0.1.1-net11-preview.3</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Description>MatSharp — interprete MATLAB/Octave scritto in C#, come strumento da riga di comando.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
+    <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
+    <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
+  </ItemGroup>
+</Project>

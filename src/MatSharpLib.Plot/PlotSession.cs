@@ -1,0 +1,145 @@
+using MatSharpLib.Runtime;
+using NDSharp.Plot;
+using SkiaSharp;
+using PlotAxes = NDSharp.Plot.Axes;
+using PlotFigure = NDSharp.Plot.Figure;
+
+namespace MatSharpLib.Plot;
+
+/// <summary>
+/// The graphics state of one engine: open figures, the current figure and axes, the <c>hold</c> flags, the default colormap and
+/// the handle table (MATLAB hands out numbers for figures, axes and lines). Nothing is drawn until a figure is rendered:
+/// <see cref="RenderFigure"/> / <see cref="FlushFigures"/> / <c>saveas</c>.
+/// </summary>
+public sealed class PlotSession
+{
+    public List<PlotFigure> Figures { get; } = new();
+    public PlotFigure? Current { get; private set; }
+    readonly Dictionary<PlotFigure, PlotAxes> currentAxes = new();
+    readonly HashSet<PlotAxes> hold = new();
+    int nextNumber = 1;
+
+    /// <summary>MATLAB's default colour order (R2014b+).</summary>
+    public static readonly string[] ColorOrder = { "#0072BD", "#D95319", "#EDB120", "#7E2F8E", "#77AC30", "#4DBEEE", "#A2142F" };
+
+    /// <summary>Called by <see cref="FlushFigures"/> with the figure number and its PNG.</summary>
+    public Action<int, byte[]>? Sink { get; set; }
+
+    /// <summary>Default colormap name (MATLAB's parula has no counterpart in NDSharp; viridis is the closest).</summary>
+    public string Colormap { get; set; } = "viridis";
+
+    // ---- handles
+    readonly Dictionary<double, object> handles = new();
+    double nextHandle = 1000;
+
+    public double HandleFor(object o)
+    {
+        foreach (var kv in handles) if (ReferenceEquals(kv.Value, o)) return kv.Key;
+        if (o is PlotFigure f) { handles[f.Number] = f; return f.Number; }
+        double h = ++nextHandle + 0.5;                   // non-integer so it can never be confused with a figure number
+        handles[h] = o;
+        return h;
+    }
+
+    public object? Resolve(double h)
+    {
+        if (handles.TryGetValue(h, out var o)) return o;
+        return Figures.FirstOrDefault(f => f.Number == (int)h && h == Math.Floor(h));
+    }
+
+    // ---- figures
+    public PlotFigure NewFigure(int? number = null)
+    {
+        int n = number ?? nextNumber;
+        while (number == null && Figures.Any(f => f.Number == n)) n++;
+        if (n >= nextNumber) nextNumber = n + 1;
+        var fig = new PlotFigure { Number = n, WidthIn = 5.6, HeightIn = 4.2, Dpi = 100 };   // MATLAB's default 560 x 420 px
+        Figures.Add(fig);
+        Current = fig;
+        handles[n] = fig;
+        return fig;
+    }
+
+    public PlotFigure SelectFigure(int number)
+        => Figures.FirstOrDefault(f => f.Number == number) is { } f ? (Current = f) : NewFigure(number);
+
+    public PlotFigure Gcf() => Current is { } c && Figures.Contains(c) ? c : NewFigure();
+
+    public PlotAxes Gca()
+    {
+        var fig = Gcf();
+        if (currentAxes.TryGetValue(fig, out var ax) && fig.Axes.Contains(ax)) return ax;
+        return SetCurrent(fig.AddAxes(GridCell.Single(1, 1, 0)));
+    }
+
+    public PlotAxes SetCurrent(PlotAxes ax)
+    {
+        currentAxes[ax.Figure] = ax;
+        return ax;
+    }
+
+    public void Close(PlotFigure fig)
+    {
+        Figures.Remove(fig);
+        currentAxes.Remove(fig);
+        handles.Remove(fig.Number);
+        if (Current == fig) Current = Figures.LastOrDefault();
+    }
+
+    public void CloseAll()
+    {
+        Figures.Clear(); currentAxes.Clear(); Current = null;
+        foreach (var k in handles.Where(kv => kv.Value is PlotFigure).Select(kv => kv.Key).ToList()) handles.Remove(k);
+    }
+
+    // ---- hold
+    public bool IsHeld(PlotAxes ax) => hold.Contains(ax);
+    public void SetHold(PlotAxes ax, bool on) { if (on) hold.Add(ax); else hold.Remove(ax); }
+
+    /// <summary>
+    /// Prepares an axes for a new high-level plot: with hold off, existing content (and its labels/limits) is replaced,
+    /// which is what MATLAB's default <c>NextPlot = 'replace'</c> does.
+    /// </summary>
+    public PlotAxes AxesForPlot()
+    {
+        var ax = Gca();
+        if (!IsHeld(ax) && ax.Artists.Count > 0) Clear(ax);
+        return ax;
+    }
+
+    public static void Clear(PlotAxes ax)
+    {
+        ax.Artists.Clear();
+        ax.ColorCycleIndex = 0;
+        ax.Title = null; ax.XLabel = null; ax.YLabel = null;
+        ax.Legend = null; ax.Colorbar = null;
+        ax.XLimSet = null; ax.YLimSet = null;
+        ax.XInverted = false; ax.YInverted = false;
+        ax.XScale = "linear"; ax.YScale = "linear";
+        ax.AspectMode = null; ax.AspectIsAuto = false; ax.BoxAspect = null;
+        ax.AxisOff = false;
+    }
+
+    public SKColor NextColor(PlotAxes ax) => SKColor.Parse(ColorOrder[ax.ColorCycleIndex++ % ColorOrder.Length]);
+
+    // ---- rendering
+    public byte[] RenderFigure(PlotFigure fig)
+    {
+        fig.Layout();
+        return fig.RenderPng();
+    }
+
+    /// <summary>Renders every open figure to <see cref="Sink"/> (the "inline backend") and optionally closes them.</summary>
+    public int FlushFigures(bool close = true)
+    {
+        var open = Figures.ToList();
+        foreach (var fig in open)
+        {
+            if (fig.Axes.Count == 0) continue;
+            Sink?.Invoke(fig.Number, RenderFigure(fig));
+        }
+        int n = open.Count(f => f.Axes.Count > 0);
+        if (close) CloseAll();
+        return n;
+    }
+}

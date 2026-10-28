@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>MatSharp.Plot</PackageId>
+    <Version>0.1.1-net11-preview.3</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Description>MATLAB plotting functions for MatSharp (figure, plot, contourf, quiver, imagesc, colorbar…) on top of NDSharp.Plot.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
+    <PackageReference Include="NDSharp.Plot" Version="2.6.3-net11-preview.2" />
+  </ItemGroup>
+</Project>

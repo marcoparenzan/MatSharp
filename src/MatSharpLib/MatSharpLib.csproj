@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <PackageId>MatSharp.Interpreter</PackageId>
+    <Version>0.1.1-net11-preview.3</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Description>MatSharp — a MATLAB/Octave-compatible interpreter written from scratch in C#, embeddable via the MatEngine facade. No native dependency.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>matlab;octave;interpreter;scripting;embedding;dotnet</PackageTags>
+  </PropertyGroup>
+</Project>
