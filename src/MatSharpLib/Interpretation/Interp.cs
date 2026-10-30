@@ -150,6 +150,7 @@ public sealed partial class Interp
                 } while (!Truth(Eval(d.Cond)));
                 return Flow.Next;
             }
+            case Block blk: return Exec(blk.Body);
             case For fr: return ExecFor(fr);
             case Switch sw: return ExecSwitch(sw);
             case Try t: return ExecTry(t);

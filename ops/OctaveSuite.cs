@@ -206,8 +206,8 @@ static (string Status, string Message) Run(string prelude, Block b, int timeoutS
     string? pattern = null;
     switch (b.Kind)
     {
-        case "assert": code = "assert" + Regex.Replace(b.Header, @"^s*<[^>]*>", "") + "\n" + b.Code; break;
-        case "fail": code = "fail" + Regex.Replace(b.Header, @"^s*<[^>]*>", "") + "\n" + b.Code; break;
+        case "assert": code = "assert" + Regex.Replace(b.Header, @"^\s*<[^>]*>", "") + "\n" + b.Code; break;
+        case "fail": code = "fail" + Regex.Replace(b.Header, @"^\s*<[^>]*>", "") + "\n" + b.Code; break;
         case "error":
         {
             var header = b.Header;

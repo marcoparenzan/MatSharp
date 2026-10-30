@@ -115,6 +115,20 @@ public sealed class Parser
             i++;
             var targets = ToTargets(e);
             var rhs = ParseExpr();
+            if (IsOp("=") && targets.Count == 1 && IsLValue(rhs))
+            {
+                // chained assignment (Octave): a = b = expr  is  b = expr; a = b
+                var parts = new List<Expr> { e, rhs };
+                while (IsOp("=")) { i++; parts.Add(ParseExpr()); }
+                bool printChain = EndOfStatement();
+                var seq = new List<Stmt>();
+                for (int k = parts.Count - 2; k >= 0; k--)
+                {
+                    if (!IsLValue(parts[k])) throw Err("invalid assignment target");
+                    seq.Add(At(new Assign(ToTargets(parts[k]), parts[k + 1], k == 0 && printChain), line));
+                }
+                return At(new Block(seq), line);
+            }
             bool print = EndOfStatement();
             return At(new Assign(targets, rhs, print), line);
         }

@@ -18,6 +18,62 @@ public static class SystemFns
         return char.IsLetter(s[0]) && s.All(c => char.IsLetterOrDigit(c) || c == ':' || c == '_' || c == '-' || c == '.');
     }
 
+    /// <summary>Why <paramref name="obs"/> is not equal to <paramref name="exp"/> in the sense of Octave's assert, or null if it is.</summary>
+    static string? AssertDiffers(MValue obs, MValue exp, double tol, bool strictClass)
+    {
+        if (obs is Mat x && exp is Mat y)
+        {
+            if (!Dm.Eq(x.Dims, y.Dims)) return "Dimensions don't match";
+            if (x.IsChar != y.IsChar) return "Class " + x.ClassName + " != " + y.ClassName;
+            if (strictClass)
+            {
+                if (x.Class != y.Class) return "Class " + x.ClassName + " != " + y.ClassName;
+                if ((x.Im != null) != (y.Im != null)) return "Complex != real";
+            }
+            if (x.IsChar) { for (int i = 0; i < x.Re.Length; i++) if (x.Re[i] != y.Re[i]) return "Strings don't match"; return null; }
+            for (int i = 0; i < x.Re.Length; i++)
+            {
+                double xr = x.Re[i], yr = y.Re[i], xi = x.Im?[i] ?? 0, yi = y.Im?[i] ?? 0;
+                if (double.IsNaN(xr) || double.IsNaN(yr) || double.IsNaN(xi) || double.IsNaN(yi))
+                {
+                    if (double.IsNaN(xr) != double.IsNaN(yr) || double.IsNaN(xi) != double.IsNaN(yi)) return "'NaN' mismatch";
+                    continue;
+                }
+                if (double.IsInfinity(xr) || double.IsInfinity(yr) || double.IsInfinity(xi) || double.IsInfinity(yi))
+                {
+                    if (xr != yr || xi != yi) return "'Inf' mismatch";
+                    continue;
+                }
+                double err = Math.Sqrt((xr - yr) * (xr - yr) + (xi - yi) * (xi - yi));
+                if (tol == 0) { if (xr != yr || xi != yi) return "Abs err " + err.ToString("G5", System.Globalization.CultureInfo.InvariantCulture) + " exceeds tol 0"; }
+                else if (tol > 0) { if (err > tol) return "Abs err " + err.ToString("G5", System.Globalization.CultureInfo.InvariantCulture) + " exceeds tol " + tol.ToString("G5", System.Globalization.CultureInfo.InvariantCulture); }
+                else
+                {
+                    double mag = Math.Sqrt(yr * yr + yi * yi);
+                    if (err / (mag == 0 ? 1 : mag) > -tol) return "Rel err " + (err / (mag == 0 ? 1 : mag)).ToString("G5", System.Globalization.CultureInfo.InvariantCulture) + " exceeds tol " + (-tol).ToString("G5", System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            return null;
+        }
+        if (obs is MCell c && exp is MCell d)
+        {
+            if (!Dm.Eq(c.Dims, d.Dims)) return "Dimensions don't match";
+            for (int i = 0; i < c.Data.Length; i++) { var w = AssertDiffers(c.Data[i], d.Data[i], tol, strictClass); if (w != null) return w; }
+            return null;
+        }
+        if (obs is MStruct s && exp is MStruct t)
+        {
+            if (!Dm.Eq(s.Dims, t.Dims) || s.Names.Count != t.Names.Count) return "Structure fields don't match";
+            foreach (var n in s.Names)
+            {
+                if (!t.Has(n)) return "Structure fields don't match";
+                for (int i = 0; i < s.Vals[n].Length; i++) { var w = AssertDiffers(s.Vals[n][i], t.Vals[n][i], tol, strictClass); if (w != null) return w; }
+            }
+            return null;
+        }
+        return CoreFns.Equal(obs, exp) ? null : "Class " + obs.ClassName + " != " + exp.ClassName;
+    }
+
     static MatException MakeError(MValue[] a)
     {
         if (a.Length == 1 && a[0] is MStruct es)
@@ -56,21 +112,13 @@ public static class SystemFns
                 if (!Truth(a[0])) throw MakeError(a.Skip(1).ToArray());
                 return;
             }
-            // assert(observed, expected [, tol])
-            if (a.Length >= 2 && !CoreFns.Equal(a[0], a[1]))
+            // assert(observed, expected [, tol]) follows GNU Octave: NaN equals NaN, sizes must match, and without a tolerance the classes
+            // (and complexness) must match too; a tolerance is absolute when positive and relative when negative.
+            if (a.Length >= 2)
             {
-                if (a.Length > 2 && a[0] is Mat x && a[1] is Mat y && x.Numel == y.Numel)
-                {
-                    double tol = D(a[2]);
-                    bool ok = true;
-                    for (int i = 0; i < x.Numel; i++)
-                    {
-                        double diff = Math.Abs(x.Re[i] - y.Re[i]);
-                        ok &= tol < 0 ? diff <= -tol * Math.Abs(y.Re[i]) : diff <= tol;
-                    }
-                    if (ok) return;
-                }
-                throw new MatException("MATLAB:assertion:failed", "ASSERT errors for:  assert (cond,expected,tol)\n\n  Location | Observed | Expected | Reason\n     ()          O(1x1)       E(1x1)      values do not match");
+                double tol = a.Length > 2 ? D(a[2]) : 0;
+                string? why = AssertDiffers(a[0], a[1], tol, a.Length < 3);
+                if (why != null) throw new MatException("MATLAB:assertion:failed", "ASSERT errors for:  assert (cond,expected,tol)\n\n  Location | Observed | Expected | Reason\n     ()          O(1x1)       E(1x1)      " + why);
             }
         });
         r.V("rethrow", (it, a) => throw MakeError(a));

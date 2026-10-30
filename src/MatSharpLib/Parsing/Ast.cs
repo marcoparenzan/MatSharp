@@ -41,6 +41,7 @@ public sealed record Try(List<Stmt> Body, string? Ident, List<Stmt> Catch) : Stm
 public sealed record Unwind(List<Stmt> Body, List<Stmt> Cleanup) : Stmt;
 public sealed record GlobalDecl(List<string> Names) : Stmt;
 public sealed record PersistentDecl(List<(string Name, Expr? Init)> Vars) : Stmt;
+public sealed record Block(List<Stmt> Body) : Stmt;      // statements produced together, e.g. a = b = expr
 public sealed record Break : Stmt;
 public sealed record Continue : Stmt;
 public sealed record Return : Stmt;

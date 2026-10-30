@@ -275,11 +275,11 @@ public sealed class Lexer
             Add(TK.Num, s[st..p], space, (double)Convert.ToUInt64(s[h..p], 16));
             return;
         }
-        while (char.IsDigit(Cur)) p++;
+        while (char.IsDigit(Cur) || (Cur == '_' && char.IsDigit(At(1)) && p > st && char.IsDigit(s[p - 1]))) p++;
         if (Cur == '.' && !(At(1) is '*' or '/' or '\\' or '^' or '\'') && !(At(1) == '.' && At(2) == '.'))
         {
             p++;
-            while (char.IsDigit(Cur)) p++;
+            while (char.IsDigit(Cur) || (Cur == '_' && char.IsDigit(At(1)) && char.IsDigit(s[p - 1]))) p++;
         }
         if ((Cur == 'e' || Cur == 'E' || Cur == 'd' || Cur == 'D') &&
             (char.IsDigit(At(1)) || ((At(1) == '+' || At(1) == '-') && char.IsDigit(At(2)))))
@@ -287,7 +287,7 @@ public sealed class Lexer
             p += 2;
             while (char.IsDigit(Cur)) p++;
         }
-        string txt = s[st..p].Replace('d', 'e').Replace('D', 'e');
+        string txt = s[st..p].Replace("_", "").Replace('d', 'e').Replace('D', 'e');
         double v = double.Parse(txt, CultureInfo.InvariantCulture);
         bool imag = false;
         if ((Cur == 'i' || Cur == 'j') && !IsIdPart(At(1))) { imag = true; p++; }
