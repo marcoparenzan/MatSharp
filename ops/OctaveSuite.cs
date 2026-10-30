@@ -26,6 +26,8 @@ const string Version = "11.3.0";
 var work = @"D:\Dev\BuildArtifacts\MatSharp\octave";
 var tarball = Path.Combine(work, $"octave-{Version}.tar.gz");
 var onlyFunction = Arg("--function");
+var showStatus = Arg("--show");   // debugging aid: write the code of the tests with this status to BuildArtifacts (never to the repository)
+var shown = new StringBuilder();
 var timeoutSeconds = int.TryParse(Arg("--timeout"), out var t0) ? t0 : 5;
 Directory.CreateDirectory(work);
 
@@ -91,19 +93,29 @@ foreach (var (function, blocks) in byFunction)
     if (tests.Count == 0) continue;
     if (!Implemented(function)) { rows.Add(new Row(function, false, tests.Count, 0, 0, 0, 0, 0, 0)); continue; }
     functionsRun++;
-    // %!shared names, the initialisation lines that follow it, and %!function definitions form the prelude of every test of the file.
-    var prelude = new StringBuilder("1;\n");
-    foreach (var b in blocks.Where(b => b.Kind == "function")) prelude.Append(b.Code).Append('\n');
-    foreach (var b in blocks.Where(b => b.Kind == "shared"))
+    // In file order: every %!function adds to the prelude; a %!shared block replaces the shared part (its names start as [], then its lines
+    // initialise them) for all the tests that follow it, as in Octave.
+    var functionsPrelude = new StringBuilder("1;\n");
+    string sharedPrelude = "";
+    var preludeFor = new Dictionary<Block, string>();
+    foreach (var b0 in blocks)
     {
-        foreach (var v in b.Header.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)) prelude.Append(v).Append(" = [];\n");
-        prelude.Append(b.Code).Append('\n');
+        if (b0.Kind == "function") functionsPrelude.Append(b0.Code).Append('\n');
+        else if (b0.Kind == "shared")
+        {
+            var names = Regex.Replace(b0.Header.Split('\n')[0], @"[#%].*$", "");
+            var sp = new StringBuilder();
+            foreach (var v in names.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)) sp.Append(v).Append(" = [];\n");
+            sharedPrelude = sp.Append(b0.Code).Append('\n').ToString();
+        }
+        else preludeFor[b0] = functionsPrelude.ToString() + sharedPrelude;
     }
     int pass = 0, fail = 0, errored = 0, undefinedFn = 0, mismatch = 0, skipped = 0, index = 0;
     foreach (var b in tests)
     {
         index++;
-        var (status, message) = Run(prelude.ToString(), b, timeoutSeconds);
+        var prelude = preludeFor[b];
+        var (status, message) = Run(prelude, b, timeoutSeconds);
         switch (status)
         {
             case "pass": pass++; break;
@@ -113,11 +125,13 @@ foreach (var (function, blocks) in byFunction)
             case "skipped": skipped++; break;
             default: errored++; break;
         }
+        if (showStatus is not null && status == showStatus) shown.Append(index == 1 ? $"--- prelude of {function}\n{prelude}\n" : "").Append($"=== {function} #{index} [{b.Kind}] {message}\n{b.Header}\n{b.Code}\n");
         details.Append($"{function},{index},{b.Kind},{status},\"{message.Replace("\"", "'").Replace('\n', ' ').Replace('\r', ' ')}\"\n");
     }
     rows.Add(new Row(function, true, tests.Count, pass, fail, errored, undefinedFn, mismatch, skipped));
 }
 File.WriteAllText(Path.Combine(work, "results.csv"), details.ToString());
+if (showStatus is not null) File.WriteAllText(Path.Combine(work, "shown.txt"), shown.ToString());
 
 // ---------------------------------------------------------------- 3. the summary (counts only; no Octave test text)
 var ran = rows.Where(r => r.Implemented).ToList();
@@ -192,8 +206,8 @@ static (string Status, string Message) Run(string prelude, Block b, int timeoutS
     string? pattern = null;
     switch (b.Kind)
     {
-        case "assert": code = "assert" + b.Header + "\n" + b.Code; break;
-        case "fail": code = "fail" + b.Header + "\n" + b.Code; break;
+        case "assert": code = "assert" + Regex.Replace(b.Header, @"^s*<[^>]*>", "") + "\n" + b.Code; break;
+        case "fail": code = "fail" + Regex.Replace(b.Header, @"^s*<[^>]*>", "") + "\n" + b.Code; break;
         case "error":
         {
             var header = b.Header;
