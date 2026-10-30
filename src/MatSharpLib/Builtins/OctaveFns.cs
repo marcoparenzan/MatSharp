@@ -12,7 +12,8 @@ namespace MatSharpLib.Builtins;
 /// </summary>
 public static class OctaveFns
 {
-    delegate MValue[] Next(Interp it, MValue[] args, int nargout);
+    /// <summary>Functions for which Octave's own tests expect an error when they are called with no arguments (the list holds only names).</summary>
+    const string RequiresArguments = "abs acos acosh arg asin asinh atan atan2 atanh cbrt ceil cell2struct conj cos cosh det diag diff dot eig endsWith erf erfc erfinv exp expm1 fix floor gamma histc idivide imag index interp1 is_function_handle isalnum isalpha ischar iscolumn iscomplex isdigit isfinite isinf isinteger isletter islower ismatrix isnan ispunct isrow isscalar isspace issparse issquare isupper isvarname isvector log log10 log1p logspace max min norm ostrsplit plus randi real regexp regexpi rem rot90 round rows sign sin single sinh sqrt startsWith strcmp strfind strrep substr svd tan tanh";
 
     static void Wrap(Interp it, string name, Func<BuiltinFn, Interp, MValue[], int, MValue[]> f)
     {
@@ -48,6 +49,14 @@ public static class OctaveFns
         {
             var fn = name;
             Wrap(it, fn, (old, i, a, n) => Reduction(old, i, a, n, fn));
+        }
+
+        // ---- functions that cannot be called without arguments (MATLAB: "Not enough input arguments"; Octave: "Invalid call to NAME") ----
+        foreach (var name in RequiresArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fn = name;
+            if (!it.Builtins.ContainsKey(fn)) continue;
+            Wrap(it, fn, (old, i, a, n) => a.Length == 0 ? throw new MatException("Octave:invalid-fun-call", "Invalid call to " + fn) : old(i, a, n));
         }
 
         // ---- helpers the Octave tests rely on ----
