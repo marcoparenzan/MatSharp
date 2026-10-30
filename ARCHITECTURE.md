@@ -127,6 +127,8 @@ from being an lvalue/cs-list, and let `func2str` print the original grouping. St
 printf, integer classes, complex numbers, errors, display) and the **Navier-Stokes benchmark** (see README). Each test states
 its expected value from MATLAB semantics, not from the implementation's output.
 
+**The Octave suite.** `ops/OctaveSuite.cs` runs the tests that GNU Octave 11.3.0 embeds in its own source (`%!assert`, `%!test`, `%!error`, with `%!shared` and `%!function`) against MatSharp, for the functions MatSharp implements. The tests are GPL-3: the program downloads the source tarball into `BuildArtifacts` (once), runs the blocks in memory with a timeout per test, and commits only the counts per function (`docs/octave-suite.md`); the per-test status and engine messages go to `BuildArtifactsMatSharpoctaveesults.csv`. Run it with `dotnet run --file ops/OctaveSuite.cs` (about 10 s once the tarball is there). It is a conformance indicator, not a gate: Octave is not MATLAB, and many Octave tests use `classdef`, sparse matrices, graphics or Octave's own error-message texts.
+
 ## 10. Known deviations from MATLAB
 
 * Numeric display is an approximation of `format short` (scale factors, column splitting and complex matrices are simplified);
