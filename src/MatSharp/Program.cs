@@ -27,6 +27,7 @@ static class Host
         {
             if (args.Count == 0 || args[0] == "repl") return Repl();
             if (args[0] is "-h" or "--help" or "help") { Usage(); return 0; }
+            if (args[0] is "-v" or "--version" or "version") { Console.WriteLine(Version()); return 0; }
             if (args[0] == "-e" && args.Count > 1) return Execute((e, _) => e.Run(string.Join(" ", args.Skip(1)), "<cmdline>"));
             if (args[0] == "run" && args.Count > 1) return Execute((e, _) => e.RunFile(args[1]));
             if (File.Exists(args[0])) return Execute((e, _) => e.RunFile(args[0]));
@@ -36,6 +37,10 @@ static class Host
         catch (ExitException ex) { return ex.Code; }
     }
 
+    static string Version() =>
+        (typeof(Host).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "unknown").Split('+')[0];
+
     static void Usage()
     {
         Console.WriteLine("MatSharp — MATLAB/Octave interpreter for .NET\n");
@@ -43,6 +48,7 @@ static class Host
         Console.WriteLine("  matsharp -e \"<code>\"      run code");
         Console.WriteLine("  matsharp [repl]           interactive session (type 'exit' to leave)");
         Console.WriteLine("  --figures <dir>           write open figures to <dir>/figure<N>.png when the program ends");
+        Console.WriteLine("  matsharp --version        print the version");
     }
 
     static (MatEngine engine, PlotSession plots) NewEngine()
@@ -79,6 +85,7 @@ static class Host
         catch (ExitException ex) { return ex.Code; }
         catch (MatException ex) { Report(ex); return 1; }
         catch (MatSyntaxError ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { Console.Error.WriteLine($"Error: file not found: {(ex as FileNotFoundException)?.FileName ?? ex.Message}"); return 2; }
     }
 
     static void Report(MatException ex)
