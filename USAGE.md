@@ -1,0 +1,92 @@
+# MatSharp — Usage
+
+## Installation
+
+### Prerequisites
+
+- **.NET 11 SDK.** MatSharp targets `net11.0` only. No MATLAB, no Octave, no native dependency for the language core.
+- Graphics use NDSharp.Plot, which brings SkiaSharp natives (Windows x64 tested).
+
+### As a global tool (`matsharp` on PATH)
+
+From the suite installer:
+
+```powershell
+D:\Dev\Science\ScienceSharp\Install-Suite.ps1 -Tools
+```
+
+Or by hand, from the local feed:
+
+```powershell
+dotnet tool install --global MatSharp --add-source D:\Dev\NuGetLocalFeed --prerelease
+dotnet tool update  --global MatSharp --add-source D:\Dev\NuGetLocalFeed --prerelease   # later
+matsharp --help
+```
+
+From a checkout:
+
+```powershell
+cd src
+dotnet pack MatSharp/MatSharp.csproj -c Release
+dotnet tool install --global --add-source MatSharp/bin/Release MatSharp
+```
+
+A changed tool needs a new `<Version>` in `MatSharp.csproj`. Uninstall: `dotnet tool uninstall --global MatSharp`.
+
+### As a library
+
+```powershell
+dotnet add package MatSharp --source D:\Dev\NuGetLocalFeed --prerelease
+```
+
+`MatSharp` is the interpreter and the tool; `MatSharp.NDSharp` bridges `Mat` and `NDArray`; `MatSharp.Plot` is the graphics layer.
+
+### In notebooks
+
+There is **no MatSharp kernel yet** (roadmap M4). Until then, MATLAB code can be run from a C# cell through `MatEngine`.
+
+### In VS Code
+
+| What | State |
+| --- | --- |
+| **MatSharp extension** `marcoparenzan.matsharp` (in `vscode-extension/`) | Built, 0.1.0: `.msharp` language with MATLAB/Octave highlighting; Run File, Run File and Show Figures (opens what `--figures` wrote), Run Selection or Line, Start REPL, status bar version. Needs tool `0.1.1-net11-preview.5` or newer. Diagnostics, IntelliSense and a debugger are not there. |
+| Notebooks | Not available until the MatSharp kernel exists. |
+
+Without the extension, run a file from a terminal with `matsharp run file.m`.
+
+## Commands
+
+```text
+matsharp run <file.m>        run a script
+matsharp -e "<code>"         run code
+matsharp [repl]              interactive session ('exit' leaves)
+--figures <dir>              write open figures to <dir>/figure<N>.png when the program ends
+```
+
+## First steps
+
+```powershell
+matsharp -e "A = magic(4); disp(A(2:3, [1 end])); x = A \ [1;2;3;4]"
+matsharp run samples\navierstokes\ns_selftest.m
+matsharp --figures out run samples\navierstokes\ns_plots.m
+```
+
+Embedding:
+
+```csharp
+var engine = new MatEngine();                    // one engine = one workspace
+engine.Run("x = linspace(0, 1, 5); y = x.^2;");
+engine.SetVariable("k", 3.0);
+Console.WriteLine(engine.CaptureOutput("disp(sum(y) * k)"));
+```
+
+The supported language and libraries are in [README.md](README.md#what-works). Thread-safety: one engine per thread at a time, but
+three process-wide statics still leak between engines (see [OPENPOINTS.md](OPENPOINTS.md), M-1).
+
+## Build and test from source
+
+```powershell
+cd src
+dotnet build MatSharp.slnx -c Release
+dotnet test MatSharpLib.Tests -c Release       # 133 passed at the last gate
+```

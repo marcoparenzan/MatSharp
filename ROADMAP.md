@@ -17,8 +17,11 @@ Open:
 
 ## M3 — graphics (first version done)
 Done: see README "Graphics". Open: `surf/mesh/plot3` (NDSharp.Plot has `Poly3D`/`Line3D`), `errorbar`, `area`, `stairs`, grouped `bar`,
-`streamslice`/streamlines (port the marching-squares code from `NavierStokes.Core/Charts.cs` into NDSharp.Plot), SVG output,
-`Charts.csx` of the Numbers notebooks to be replaced by calls into NDSharp.Plot.
+`streamslice`/streamlines, SVG output, `Charts.csx` of the Numbers notebooks to be replaced by calls into the shared chart library.
+*Updated 2026-10-29:* the marching-squares code is no longer to be ported from `NavierStokes.Core/Charts.cs`: it already lives in the shared
+PlotSharp library (`Charts.MarchingSquares`, `RectilinearContours`), which NDSharp.Plot now consumes for linear contours. Which categories stay in
+NDSharp.Plot and which move to PlotSharp is the open scope decision R03/R14 in the `Science` ROADMAP.md; do not start new MatSharp plot work
+before it is taken.
 ## M4 — Jupyter kernel
 `JupyterNet.Kernels.MatSharp` following `PySharpKernel`: persistent engine per notebook, last-expression echo (MATLAB prints
 unterminated statements already), rich output (`display_html`, images from M3). Cells run through `MatEngine.Run`.

@@ -1,6 +1,12 @@
 # MatSharp
 
-A **MATLAB / Octave interpreter written from scratch in C# (.NET 10)** — no MATLAB, no Octave, no native dependency —
+> **Part of [ScienceSharp](../ScienceSharp)** — the Science suite. Targets **.NET 11**. Status: preview, not published. License: MIT.
+> **Form:** global tool `matsharp` (CLI) plus NuGet libraries. VS Code extension `marcoparenzan.matsharp` (run, figures, REPL).
+
+| [README](README.md) | [USAGE](USAGE.md) (install first) | [ARCHITECTURE](ARCHITECTURE.md) | [ROADMAP](ROADMAP.md) | [OPENPOINTS](OPENPOINTS.md) |
+| --- | --- | --- | --- | --- |
+
+A **MATLAB / Octave interpreter written from scratch in C# (.NET 11)** — no MATLAB, no Octave, no native dependency —
 designed to be **embedded as a library** (and, next, to run as a Jupyter kernel), in the same spirit as
 [PySharp](../PySharp) (Python) and QBSharp (QBasic).
 
@@ -86,3 +92,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design decisions and [ROADMAP.md]
 
 
 
+
+## License
+
+MIT, Copyright (c) 2026 Marco Parenzan; see [LICENSE](LICENSE). This code was developed with the assistance of generative AI tools. Third-party material, where present, keeps its own license; see THIRD-PARTY-NOTICES.md in `NDSharp/src/NDSharp.Plot` for the matplotlib-derived parts.
