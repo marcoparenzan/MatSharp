@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MatSharp">
+<title>MatSharp</title>
+<g>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#0B2F6B"/>
+  <path d="M46 32H35V96H46M82 32H93V96H82" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="50" cy="46" r="4.5" fill="#FFFFFF"/>
+  <circle cx="50" cy="64" r="4.5" fill="#FFFFFF"/>
+  <circle cx="50" cy="82" r="4.5" fill="#FFFFFF"/>
+  <circle cx="64" cy="46" r="4.5" fill="#FFFFFF"/>
+  <circle cx="64" cy="64" r="7" fill="#35C7C7"/>
+  <circle cx="64" cy="82" r="4.5" fill="#FFFFFF"/>
+  <circle cx="78" cy="46" r="4.5" fill="#FFFFFF"/>
+  <circle cx="78" cy="64" r="4.5" fill="#FFFFFF"/>
+  <circle cx="78" cy="82" r="4.5" fill="#FFFFFF"/>
+</g>
+</svg>
