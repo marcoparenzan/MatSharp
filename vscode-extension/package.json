@@ -1,5 +1,6 @@
 {
   "name": "matsharp",
+  "icon": "icon.png",
   "displayName": "MatSharp",
   "description": "Write and run MATLAB/Octave code on MatSharp, the interpreter written in C#: run a file or a selection, see the figures, open a REPL. Needs the matsharp .NET tool.",
   "version": "0.1.0",
