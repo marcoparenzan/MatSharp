@@ -43,6 +43,13 @@ public static class OctaveFns
         Wrap(it, "log2", (old, i, a, n) => n < 2 ? old(i, a, n) : Log2Parts(a[0]));
         Wrap(it, "gcd", (old, i, a, n) => n < 2 || a.Length != 2 ? old(i, a, n) : ExtendedGcd(a[0], a[1], n));
 
+        // ---- modern reduction options: "omitnan", "all", vector dimensions ----
+        foreach (var name in new[] { "sum", "prod", "mean", "median", "var", "std", "mode" })
+        {
+            var fn = name;
+            Wrap(it, fn, (old, i, a, n) => Reduction(old, i, a, n, fn));
+        }
+
         // ---- helpers the Octave tests rely on ----
         r.FI("fail", (i, a) => Fail(i, a));
         r.F("sumsq", a =>
@@ -114,6 +121,62 @@ public static class OctaveFns
                 return new Mat(MClass.Double, new[] { rows, cols }, res) { Sparse = true };
             });
         }
+    }
+
+    // ---------------------------------------------------------------- reduction options
+    static MValue[] Reduction(BuiltinFn old, Interp it, MValue[] args, int nargout, string name)
+    {
+        bool omit = false, all = false;
+        var rest = new List<MValue>();
+        foreach (var v in args)
+        {
+            if (v is Mat { IsChar: true } s)
+            {
+                switch (s.AsString().ToLowerInvariant())
+                {
+                    case "omitnan": omit = true; continue;
+                    case "includenan": continue;
+                    case "all": all = true; continue;
+                    case "double": case "default": case "native": continue;
+                }
+            }
+            rest.Add(v);
+        }
+        int dimPos = name is "var" or "std" ? 2 : 1;
+        if (!omit && !all && rest.Count == args.Length && !(rest.Count > dimPos && rest[dimPos].Numel > 1)) return old(it, args, nargout);
+        var x = M(rest[0], name);
+        if (all)
+        {
+            while (rest.Count < dimPos) rest.Add(Mat.Empty());
+            rest[0] = new Mat(x.Class, new[] { x.Numel, 1 }, x.Re, x.Im);
+            if (rest.Count > dimPos) rest.RemoveRange(dimPos, rest.Count - dimPos);
+            rest.Add(Mat.Scalar(1));
+        }
+        else if (rest.Count > dimPos && rest[dimPos].Numel > 1)
+        {
+            // vector of dimensions: bring them first, merge them into one, reduce along it, then restore the singleton dimensions
+            var vec = M(rest[dimPos]).Re.Select(d => (int)d - 1).Distinct().OrderBy(d => d).ToArray();
+            int nd = Math.Max(x.Dims.Length, vec.Max() + 1);
+            var size = new int[nd];
+            for (int k = 0; k < nd; k++) size[k] = k < x.Dims.Length ? x.Dims[k] : 1;
+            var others = Enumerable.Range(0, nd).Where(k => !vec.Contains(k)).ToArray();
+            var order = vec.Concat(others).Select(k => (double)(k + 1)).ToArray();
+            var permuted = (Mat)Call(it, "permute", x, Mat.Row(order));
+            var merged = new List<double> { vec.Aggregate(1, (acc, k) => acc * size[k]) };
+            merged.AddRange(others.Select(k => (double)size[k]));
+            if (merged.Count == 1) merged.Add(1);
+            rest[0] = Call(it, "reshape", permuted, Mat.Row(merged.ToArray()));
+            rest[dimPos] = Mat.Scalar(1);
+            bool prev = ReduceFns.OmitNan; ReduceFns.OmitNan = omit;
+            MValue[] reduced;
+            try { reduced = old(it, rest.ToArray(), nargout); } finally { ReduceFns.OmitNan = prev; }
+            var outDims = (int[])size.Clone();
+            foreach (var k in vec) outDims[k] = 1;
+            var shaped = Call(it, "reshape", reduced[0], Mat.Row(outDims.Select(d => (double)d).ToArray()));
+            return reduced.Length > 1 ? new[] { shaped }.Concat(reduced.Skip(1)).ToArray() : new[] { shaped };
+        }
+        bool previous = ReduceFns.OmitNan; ReduceFns.OmitNan = omit;
+        try { return old(it, rest.ToArray(), nargout); } finally { ReduceFns.OmitNan = previous; }
     }
 
     // ---------------------------------------------------------------- sparse(...)

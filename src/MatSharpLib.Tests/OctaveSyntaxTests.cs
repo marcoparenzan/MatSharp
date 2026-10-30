@@ -104,3 +104,31 @@ public class OctaveFunctionTests
         Assert.Equal(0.5, T.N("erf(erfinv(0.5))"), 12);
     }
 }
+
+public class ReductionOptionTests
+{
+    [Fact]
+    public void OmitNanIgnoresMissingValues()
+    {
+        Assert.Equal(4, T.N("sum([1 NaN 3], 'omitnan')"), 12);
+        Assert.Equal(2, T.N("mean([1 NaN 3], 'omitnan')"), 12);
+        Assert.Equal(2, T.N("median([1 NaN 3 2], 'omitnan')"), 12);
+        Assert.Equal(1, T.N("var([1 NaN 3], 'omitnan')*0.5"), 12);
+        Assert.Equal(3, T.N("prod([3 NaN 1], 'omitnan')"), 12);
+    }
+
+    [Fact]
+    public void AllReducesEveryElement()
+    {
+        Assert.Equal(10, T.N("sum([1 2; 3 4], 'all')"), 12);
+        Assert.Equal(2.5, T.N("mean([1 2; 3 4], 'all')"), 12);
+        Assert.Equal(2.5, T.N("median([1 2; 3 4], 'all')"), 12);
+    }
+
+    [Fact]
+    public void VectorOfDimensionsReducesOverAllOfThem()
+    {
+        Assert.Equal("10", T.M("sum([1 2; 3 4], [1 2])"));
+        Assert.Equal("[1 1 2]", T.M("size(sum(ones(2, 3, 2), [1 2]))"));
+    }
+}

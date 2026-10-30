@@ -32,6 +32,9 @@ public static class ReduceFns
 
     static Mat Flat(Mat m) => new(m.Class, new[] { m.Numel, 1 }, m.Re, m.Im);
 
+    /// <summary>When set (by the "omitnan" option), Reduce drops NaN values from every lane before applying the function.</summary>
+    [ThreadStatic] internal static bool OmitNan;
+
     internal static Mat Reduce(Mat m, int dim, Func<double[], double> f, MClass rc)
     {
         if (dim == -2) { m = Flat(m); dim = 0; }
@@ -52,7 +55,7 @@ public static class ReduceFns
             {
                 int b = o * ln.Len * ln.Inner + i;
                 for (int q = 0; q < ln.Len; q++) buf[q] = m.Re[b + q * ln.Inner];
-                res[o * ln.Inner + i] = f(buf);
+                res[o * ln.Inner + i] = OmitNan ? f(buf.Where(x => !double.IsNaN(x)).ToArray()) : f(buf);
             }
         if (rc != MClass.Double && rc != MClass.Logical) for (int i = 0; i < res.Length; i++) res[i] = Mat.Sat(rc, res[i]);
         return new Mat(rc, od, res);
