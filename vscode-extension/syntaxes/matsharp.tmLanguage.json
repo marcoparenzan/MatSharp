@@ -1,0 +1,67 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "MatSharp",
+  "scopeName": "source.matsharp",
+  "patterns": [
+    { "include": "#block-comment" },
+    { "include": "#comment" },
+    { "include": "#function-definition" },
+    { "include": "#string-double" },
+    { "include": "#string-single" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#constant" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "block-comment": {
+      "name": "comment.block.matsharp",
+      "begin": "^\\s*[%#]\\{\\s*$",
+      "end": "^\\s*[%#]\\}\\s*$"
+    },
+    "comment": {
+      "name": "comment.line.matsharp",
+      "match": "[%#].*$"
+    },
+    "function-definition": {
+      "match": "^\\s*(function)\\s+(?:[^=\\n]*=\\s*)?([A-Za-z_]\\w*)",
+      "captures": {
+        "1": { "name": "keyword.control.matsharp" },
+        "2": { "name": "entity.name.function.matsharp" }
+      }
+    },
+    "string-double": {
+      "name": "string.quoted.double.matsharp",
+      "begin": "\"",
+      "end": "\"(?!\")",
+      "patterns": [
+        { "name": "constant.character.escape.matsharp", "match": "\"\"|\\\\." }
+      ]
+    },
+    "string-single": {
+      "name": "string.quoted.single.matsharp",
+      "comment": "A quote after a name, a closing bracket, a dot or another quote is the transpose operator, not a string.",
+      "begin": "(?<![\\w)\\]}'.])'",
+      "end": "'(?!')",
+      "patterns": [
+        { "name": "constant.character.escape.matsharp", "match": "''" }
+      ]
+    },
+    "number": {
+      "name": "constant.numeric.matsharp",
+      "match": "(?<![\\w.])(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?[ij]?(?![\\w])|0[xX][0-9A-Fa-f]+"
+    },
+    "keyword": {
+      "name": "keyword.control.matsharp",
+      "match": "\\b(?:if|elseif|else|end|endif|for|endfor|parfor|endparfor|while|endwhile|do|until|switch|case|otherwise|endswitch|function|endfunction|return|break|continue|try|catch|end_try_catch|unwind_protect|unwind_protect_cleanup|end_unwind_protect|global|persistent)\\b"
+    },
+    "constant": {
+      "name": "constant.language.matsharp",
+      "match": "\\b(?:pi|Inf|inf|NaN|nan|NA|eps|true|false)\\b"
+    },
+    "operator": {
+      "name": "keyword.operator.matsharp",
+      "match": "\\.\\*|\\./|\\.\\^|\\.\\\\|\\.'|==|~=|!=|<=|>=|&&|\\|\\||\\+\\+|--|[-+*/\\\\^<>=&|~!:]"
+    }
+  }
+}

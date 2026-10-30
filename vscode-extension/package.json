@@ -1,0 +1,83 @@
+{
+  "name": "matsharp",
+  "displayName": "MatSharp",
+  "description": "Write and run MATLAB/Octave code on MatSharp, the interpreter written in C#: run a file or a selection, see the figures, open a REPL. Needs the matsharp .NET tool.",
+  "version": "0.1.0",
+  "publisher": "marcoparenzan",
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Other"],
+  "activationEvents": [
+    "onLanguage:matsharp",
+    "onLanguage:matlab",
+    "onLanguage:octave",
+    "onCommand:matsharp.runFile"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "matsharp",
+        "aliases": ["MatSharp", "matsharp"],
+        "extensions": [".msharp"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "matsharp",
+        "scopeName": "source.matsharp",
+        "path": "./syntaxes/matsharp.tmLanguage.json"
+      }
+    ],
+    "taskDefinitions": [
+      { "type": "matsharp", "properties": {} }
+    ],
+    "commands": [
+      { "command": "matsharp.runFile", "title": "Run File", "category": "MatSharp", "icon": "$(play)" },
+      { "command": "matsharp.runFileWithFigures", "title": "Run File and Show Figures", "category": "MatSharp", "icon": "$(graph)" },
+      { "command": "matsharp.runSelection", "title": "Run Selection or Line", "category": "MatSharp" },
+      { "command": "matsharp.startRepl", "title": "Start REPL", "category": "MatSharp" },
+      { "command": "matsharp.showVersion", "title": "Show Version", "category": "MatSharp" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "matsharp.runFile", "when": "resourceExtname == .m || resourceLangId == matsharp", "group": "navigation@1" },
+        { "command": "matsharp.runFileWithFigures", "when": "resourceExtname == .m || resourceLangId == matsharp", "group": "navigation@2" }
+      ],
+      "editor/context": [
+        { "command": "matsharp.runSelection", "when": "editorHasSelection && (resourceExtname == .m || editorLangId == matsharp)", "group": "navigation@9" }
+      ],
+      "commandPalette": [
+        { "command": "matsharp.runFile", "when": "resourceExtname == .m || editorLangId == matsharp" },
+        { "command": "matsharp.runFileWithFigures", "when": "resourceExtname == .m || editorLangId == matsharp" },
+        { "command": "matsharp.runSelection", "when": "resourceExtname == .m || editorLangId == matsharp" }
+      ]
+    },
+    "configuration": {
+      "title": "MatSharp",
+      "properties": {
+        "matsharp.executablePath": {
+          "type": "string",
+          "default": "matsharp",
+          "description": "The matsharp command. Install it with: dotnet tool install --global MatSharp --add-source D:\\Dev\\NuGetLocalFeed --prerelease (or run ScienceSharp\\Install-Suite.ps1 -Tools)."
+        },
+        "matsharp.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the MatSharp version in the status bar when a .m or MatSharp file is open."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./tsconfig.json",
+    "watch": "tsc -w -p ./tsconfig.json",
+    "test": "npm run compile && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.5.0"
+  }
+}
