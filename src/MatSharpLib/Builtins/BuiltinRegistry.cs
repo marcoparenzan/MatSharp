@@ -17,6 +17,7 @@ public static class BuiltinRegistry
         Builtins.StringFns.Register(r);
         Builtins.CellStructFns.Register(r);
         Builtins.SystemFns.Register(r);
+        Builtins.OctaveFns.Register(r);
     }
 }
 
@@ -25,6 +26,7 @@ public sealed class Reg
 {
     readonly Interp it;
     public Reg(Interp it) { this.it = it; }
+    public Interp Interp => it;
 
     /// <summary>Function with any number of outputs.</summary>
     public void N(string name, BuiltinFn f) => it.Builtins[name] = f;

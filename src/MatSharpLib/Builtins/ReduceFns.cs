@@ -7,9 +7,9 @@ namespace MatSharpLib.Builtins;
 /// <summary>Reductions and scans along a dimension, extrema, sorting, searching and set operations.</summary>
 public static class ReduceFns
 {
-    readonly record struct Lane(int Len, int Inner, int Outer);
+    internal readonly record struct Lane(int Len, int Inner, int Outer);
 
-    static Lane LaneOf(int[] dims, int dim)
+    internal static Lane LaneOf(int[] dims, int dim)
     {
         int len = dim < dims.Length ? dims[dim] : 1;
         int inner = 1;
@@ -19,10 +19,10 @@ public static class ReduceFns
         return new Lane(len, inner, outer);
     }
 
-    static int DefaultDim(MValue m) => CoreFns.FirstNonSingleton(m);
+    internal static int DefaultDim(MValue m) => CoreFns.FirstNonSingleton(m);
 
     /// <summary>Parses (x, dim) / (x, 'all') style arguments: returns the dim (0-based) or -1 for default, -2 for 'all'.</summary>
-    static int DimArg(MValue[] a, int pos)
+    internal static int DimArg(MValue[] a, int pos)
     {
         if (a.Length <= pos) return -1;
         if (a[pos] is Mat { IsChar: true } s) return s.AsString() == "all" ? -2 : -1;
@@ -32,7 +32,7 @@ public static class ReduceFns
 
     static Mat Flat(Mat m) => new(m.Class, new[] { m.Numel, 1 }, m.Re, m.Im);
 
-    static Mat Reduce(Mat m, int dim, Func<double[], double> f, MClass rc)
+    internal static Mat Reduce(Mat m, int dim, Func<double[], double> f, MClass rc)
     {
         if (dim == -2) { m = Flat(m); dim = 0; }
         if (dim < 0)

@@ -98,6 +98,8 @@ public sealed class Mat : MValue
     public double[]? Im;
     /// <summary>Set for double-quoted string literals (Octave-style); only affects printing/concatenation hints.</summary>
     public bool DoubleQuoted;
+    /// <summary>Set by sparse(), speye(), sprand()...: the values are stored densely; the flag only drives issparse() and full().</summary>
+    public bool Sparse;
 
     public Mat(MClass cls, int[] dims, double[] re, double[]? im = null)
     {
@@ -297,7 +299,7 @@ public sealed class Mat : MValue
         }
     }
 
-    public override MValue Clone() => new Mat(Class, Dims, (double[])Re.Clone(), (double[]?)Im?.Clone()) { DoubleQuoted = DoubleQuoted };
+    public override MValue Clone() => new Mat(Class, Dims, (double[])Re.Clone(), (double[]?)Im?.Clone()) { DoubleQuoted = DoubleQuoted, Sparse = Sparse };
     public override MValue Reshape(int[] nd) => new Mat(Class, nd, Re, Im) { DoubleQuoted = DoubleQuoted };
 
     public Mat Copy() => (Mat)Clone();
