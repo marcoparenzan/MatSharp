@@ -80,7 +80,9 @@ Do not execute the same engine concurrently or change its writers during executi
 CaptureOutput temporarily replaces writers and restores them on exceptions.
 Direct static runtime calls retain the shared Ops.Warn fallback. On the subsequent
 `agent/m1-timer-isolation` branch, implicit tic/toc belongs to each engine; explicit
-tokens retain their previous encoding. Format is still shared. Interpreter source version preview.4 has not been packaged.
+tokens retain their previous encoding. On `agent/m1-format-isolation`, format short/long also persists independently per
+engine; new engines default short. Unscoped Display calls retain their shared legacy
+fallback. Do not infer isolation for direct Interp.Exec/Call outside Run. Interpreter source version preview.4 has not been packaged.
 
 ## Commands
 

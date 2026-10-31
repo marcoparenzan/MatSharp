@@ -14,6 +14,16 @@ Shared writes bypass interpreter copy-on-write and need external synchronization
 The source ProjectReference replaces the old NDSharp package pin because ArrayView
 has not been packed. Deployment must provide the new NDSharp DLL; no release produced.
 
+## Per-engine command-window format
+
+Interp owns LongFormat and a readonly provider. Run installs a thread-local Display
+provider and restores it in finally, alongside warning routing. SystemFns format
+sets the active interpreter field; scalar, row and scaling display paths read the
+current provider. Public Display.LongFormat remains a legacy fallback outside Run,
+not a field renamed or converted to a property. New engines default short, format
+persists between calls and after exceptions. Three tests verify independent short/
+long sessions, persistence/defaults and concurrent engines. No async-flow guarantee.
+
 ## Per-engine implicit timer origin
 
 SystemFns retains a shared monotonic read-only Stopwatch for explicit timestamp

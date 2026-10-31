@@ -48,7 +48,8 @@ Warnings emitted during Run/RunFile/Eval go to the executing engine's current Er
 writer. Creating another engine no longer redirects them. Thread-local scope is
 restored after execution or exceptions. Use one engine at a time per caller;
 distinct engines may run concurrently. The subsequent timer-isolation branch also makes implicit tic/toc state per engine;
-format remains process-wide.
+format is also per-engine on `agent/m1-format-isolation` (new engines start short).
+Unscoped runtime Display calls retain the shared legacy Display.LongFormat field.
 Direct runtime callers still use the legacy shared Ops.Warn fallback.
 
 ## Quick start

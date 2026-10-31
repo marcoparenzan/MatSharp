@@ -180,7 +180,7 @@ public static class SystemFns
         r.V("fflush", (it, a) => it.Out.Flush());
         r.F("stdout", _ => Num(1));
         r.F("stderr", _ => Num(2));
-        r.V("format", (it, a) => Display.LongFormat = a.Length > 0 && S(a[0]).Equals("long", StringComparison.OrdinalIgnoreCase));
+        r.V("format", (it, a) => it.LongFormat = a.Length > 0 && S(a[0]).Equals("long", StringComparison.OrdinalIgnoreCase));
         r.V("beep", (it, a) => { });
         r.V("pause", (it, a) => { if (a.Length > 0 && D(a[0]) > 0 && D(a[0]) < 0.25) Thread.Sleep((int)(D(a[0]) * 1000)); });
         r.V("drawnow", (it, a) => { });

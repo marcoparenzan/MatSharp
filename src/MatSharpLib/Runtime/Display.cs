@@ -10,7 +10,10 @@ public static class Display
 
     /// <summary>"format long" switches this to 15 decimals.</summary>
     public static bool LongFormat;
-    static int Dec => LongFormat ? 15 : 4;
+    [ThreadStatic]
+    internal static Func<bool>? FormatProvider;
+    static bool CurrentLongFormat => FormatProvider?.Invoke() ?? LongFormat;
+    static int Dec => CurrentLongFormat ? 15 : 4;
 
     public static string Show(string name, MValue v)
     {
@@ -111,7 +114,7 @@ public static class Display
         if (double.IsNaN(v)) return "NaN";
         if (double.IsInfinity(v)) return v > 0 ? "Inf" : "-Inf";
         double a = Math.Abs(v);
-        if (LongFormat) return a >= 1e5 || (a < 1e-4 && a > 0) ? Printf.FormatE(v, 15) : v.ToString("F" + (a >= 10 ? 14 - (int)Math.Floor(Math.Log10(a)) : 15), Inv);
+        if (CurrentLongFormat) return a >= 1e5 || (a < 1e-4 && a > 0) ? Printf.FormatE(v, 15) : v.ToString("F" + (a >= 10 ? 14 - (int)Math.Floor(Math.Log10(a)) : 15), Inv);
         if (a >= 1e5 || (a < 1e-3 && a > 0)) return Printf.FormatE(v, 4);
         if (a >= 1000) return Printf.FormatE(v, 4);
         return v.ToString("F4", Inv);
@@ -165,7 +168,7 @@ public static class Display
                 if (a > 0 && a < minNz) minNz = a;
             }
             double scale = 1;
-            if (!LongFormat && max >= 1000 || (max > 0 && max < 0.001 && !LongFormat))
+            if (!CurrentLongFormat && max >= 1000 || (max > 0 && max < 0.001 && !CurrentLongFormat))
             {
                 scale = Math.Pow(10, Math.Floor(Math.Log10(max)));
                 header = $"   {Printf.FormatE(scale, 1)} *\n\n";
@@ -176,7 +179,7 @@ public static class Display
                 double x = m.Re[i] / scale;
                 cells[i] = double.IsNaN(x) ? "NaN" : double.IsInfinity(x) ? (x > 0 ? "Inf" : "-Inf") : x.ToString("F" + dec, Inv);
             }
-            width = LongFormat ? cells.Max(s => s.Length) + 3 : 10;
+            width = CurrentLongFormat ? cells.Max(s => s.Length) + 3 : 10;
             width = Math.Max(width, cells.Max(s => s.Length) + 2);
         }
 

@@ -38,6 +38,8 @@ public sealed partial class Interp
     public string? LastError;
     readonly Action<string> warningSink;
     internal double LastTic;
+    internal bool LongFormat;
+    readonly Func<bool> formatProvider;
 
     struct EndCtx { public MValue Base; public int Pos, N; }
     readonly List<EndCtx> endStack = new();
@@ -46,6 +48,7 @@ public sealed partial class Interp
     {
         scope = baseScope;
         warningSink = msg => Err.Write("Warning: " + msg + "\n");
+        formatProvider = () => LongFormat;
         BuiltinRegistry.RegisterAll(this);
     }
 
@@ -81,13 +84,19 @@ public sealed partial class Interp
     public void Run(Program prog)
     {
         var previous = Ops.ScopedWarning;
+        var previousFormat = Display.FormatProvider;
         Ops.ScopedWarning = warningSink;
+        Display.FormatProvider = formatProvider;
         try
         {
             Hoist(prog.Body);
             Exec(prog.Body);
         }
-        finally { Ops.ScopedWarning = previous; }
+        finally
+        {
+            Display.FormatProvider = previousFormat;
+            Ops.ScopedWarning = previous;
+        }
     }
 
     void Hoist(List<Stmt> body)

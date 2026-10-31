@@ -1,5 +1,14 @@
 # MatSharp roadmap
 
+## M-1 format isolated (source branch, 2026-10-31)
+
+Per-engine format state scoped during Run; legacy unscoped Display.LongFormat
+field preserved. Deterministic pre-fix test failed; after three regression tests
+suite175/175 (baseline172). Octave3265/5914 and differential515/525 unchanged.
+Source interpreter preview.6; no package. Full gate after timer/format still pending.
+All three named M-1 states are isolated in engine execution; direct runtime fallback
+and direct Exec/Call outside Run remain explicit exclusions. Older state tables are historical.
+
 ## M-1 timer origin isolated (source branch, 2026-10-31)
 
 LastTic moved into Interp; shared read-only monotonic clock retained for explicit
