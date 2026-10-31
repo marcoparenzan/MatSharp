@@ -132,3 +132,77 @@ public class ReductionOptionTests
         Assert.Equal("[1 1 2]", T.M("size(sum(ones(2, 3, 2), [1 2]))"));
     }
 }
+
+public class PolynomialTests
+{
+    [Fact]
+    public void DeconvDividesPolynomials()
+    {
+        Assert.Equal("[1 3]", T.M("b", "[b, r] = deconv([1 5 6], [1 2]);"));
+        Assert.Equal("[0 0 0]", T.M("r", "[b, r] = deconv([1 5 6], [1 2]);"));
+        Assert.Equal("[2 3]", T.M("b", "[b, r] = deconv([2 5 3], [1 1]);"));
+    }
+}
+
+public class OctaveDiffRegressionTests
+{
+    [Fact]
+    public void IdivideRoundingOptions()
+    {
+        Assert.Equal("4", T.M("idivide(int32(7), int32(2), 'ceil')"));
+        Assert.Equal("4", T.M("idivide(int32(7), int32(2), 'round')"));
+        Assert.Equal("3", T.M("idivide(int32(7), int32(2), 'floor')"));
+        Assert.Equal("-3", T.M("idivide(int32(-7), int32(2), 'fix')"));
+        Assert.Equal("3", T.M("idivide(int32(7), int32(2))"));
+    }
+
+    [Fact]
+    public void AsinOutsideTheUnitIntervalIsComplexWithTheMatlabSign()
+    {
+        Assert.Equal(1.5707963267949, T.N("real(asin(2))"), 12);
+        Assert.Equal(-1.31695789692482, T.N("imag(asin(2))"), 12);
+        Assert.Equal(1.31695789692482, T.N("imag(asin(-2))"), 12);
+        Assert.Equal(0.5235987755983, T.N("asin(0.5)"), 12);
+    }
+
+    [Fact]
+    public void DispWithAnOutputReturnsTheText()
+        => Assert.Equal("5\n", ((MatSharpLib.Runtime.Mat)new MatEngine().Eval("disp(5)")).AsString());
+
+    [Fact]
+    public void SortrowsAndUniqueRows()
+    {
+        Assert.Equal("[1 2;2 0;3 1]", T.M("sortrows([3 1;1 2;2 0])"));
+        Assert.Equal("[3 1;2 0;1 2]", T.M("sortrows([3 1;1 2;2 0], -1)"));
+        Assert.Equal("[2;3;1]", T.M("i", "[s, i] = sortrows([3 1;1 2;2 0]);"));
+        Assert.Equal("[1 2;3 4]", T.M("unique([1 2;1 2;3 4], 'rows')"));
+    }
+
+    [Fact]
+    public void PolynomialDerivativeAndIntegral()
+    {
+        Assert.Equal("[2 2]", T.M("polyder([1 2 3])"));
+        Assert.Equal("[1 1 1 0]", T.M("polyint([3 2 1])"));
+    }
+
+    [Fact]
+    public void ScalarToTheMatrixPower()
+        => Assert.Equal(10.4827393896286, T.N("a(1,1)", "a = 2^[1 2;3 4];"), 9);
+
+    [Fact]
+    public void LuWithOneOutputAndQrSign()
+    {
+        Assert.Equal("[6 3;0.666666666666667 1]", T.M("lu([4 3;6 3])"));
+        Assert.Equal(-0.632455532033675, T.N("r(2,2)", "r = qr([1 2;3 4]);"), 12);
+    }
+
+    [Fact]
+    public void Interp1MethodsAndExtrapolation()
+    {
+        Assert.Equal(5.875, T.N("interp1([1 2 3],[4 5 7],2.5,'spline')"), 12);
+        Assert.Equal("[0 40]", T.M("interp1([1 2 3],[10 20 30],[0 4],'linear','extrap')"));
+        Assert.Equal(7, T.N("interp1([1 2 3],[4 5 7],3)"), 12);
+        Assert.True(double.IsNaN(T.N("interp1([1 2 3],[4 5 7],5)")));
+        Assert.Equal(-1, T.N("interp1([1 2 3],[4 5 7],5,'linear',-1)"), 12);
+    }
+}

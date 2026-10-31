@@ -160,6 +160,7 @@ var summaryPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", 
 summaryPath = onlyFunction is null ? Path.GetFullPath(@"D:\Dev\Science\MatSharp\docs\octave-suite.md") : Path.Combine(work, "octave-suite-partial.md");
 Directory.CreateDirectory(Path.GetDirectoryName(summaryPath)!);
 File.WriteAllText(summaryPath, sb.ToString());
+LogRun();
 Console.WriteLine($"{functionsRun} implemented functions, {total} test blocks run, {passed} passed. Summary: {summaryPath}; details: {Path.Combine(work, "results.csv")}");
 return;
 
@@ -243,5 +244,16 @@ static (string Status, string Message) Run(string prelude, Block b, int timeoutS
     return ("error", msg);
 }
 
+void LogRun()
+{
+    // one line in the permanent record of test runs (see ScienceSharp/Log-TestRun.ps1)
+    var log = @"D:\Dev\BuildArtifacts\logs\test-runs.log";
+    Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+    if (!File.Exists(log)) File.WriteAllText(log, "when\trepo\twhat\tcommand\tresult\n");
+    var command = "dotnet run --file ops/OctaveSuite.cs" + (onlyFunction is null ? "" : " --function " + onlyFunction);
+    File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\tMatSharp\tOctave embedded tests ({Version})\t{command}\t{functionsRun} functions, {total} blocks, {passed} passed\n");
+}
+
 record Block(string Kind, string Header, string Code);
 record Row(string Function, bool Implemented, int Tests, int Pass, int Fail, int Error, int Undefined, int MessageDiffers, int Skipped);
+

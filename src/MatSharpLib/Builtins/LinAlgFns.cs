@@ -96,6 +96,7 @@ public static class LinAlgFns
                 }
             for (int i = 0; i < n; i++) P[f.Piv[i] * n + i] = 1;
             var Lm = new Mat(new[] { n, n }, L); var Um = new Mat(new[] { n, n }, U); var Pm = new Mat(new[] { n, n }, P);
+            if (nout <= 1) return new MValue[] { new Mat(new[] { n, n }, (double[])f.LU.Clone()) };
             if (nout <= 2) return new MValue[] { LinAlg.MatMul((Mat)Ops.Transpose(Pm, false), Lm), Um };
             return new MValue[] { Lm, Um, Pm };
         });
@@ -149,23 +150,25 @@ public static class LinAlgFns
             }
             return nout > 1 ? new MValue[] { new Mat(new[] { n, n }, R), Num(0) } : One(new Mat(new[] { n, n }, R));
         });
-        r.F("expm", a =>
+        r.F("expm", a => Expm(Sq(a[0], "expm")));
+    }
+
+    /// <summary>Matrix exponential by scaling and squaring with a Taylor series.</summary>
+    internal static Mat Expm(Mat m)
+    {
+        int n = m.Dims[0];
+        double nrm = Math.Max(1e-300, m.Re.Max(Math.Abs));
+        int sq = Math.Max(0, (int)Math.Ceiling(Math.Log2(nrm * n)) + 1);
+        var A0 = new Mat(m.Dims, m.Re.Select(x => x / Math.Pow(2, sq)).ToArray());
+        Mat term = LinAlg.Identity(n), sum = LinAlg.Identity(n);
+        for (int k = 1; k < 30; k++)
         {
-            var m = Sq(a[0], "expm");
-            int n = m.Dims[0];
-            double nrm = Math.Max(1e-300, m.Re.Max(Math.Abs));
-            int sq = Math.Max(0, (int)Math.Ceiling(Math.Log2(nrm * n)) + 1);
-            var A0 = new Mat(m.Dims, m.Re.Select(x => x / Math.Pow(2, sq)).ToArray());
-            Mat term = LinAlg.Identity(n), sum = LinAlg.Identity(n);
-            for (int k = 1; k < 30; k++)
-            {
-                term = LinAlg.MatMul(term, A0);
-                term = new Mat(term.Dims, term.Re.Select(x => x / k).ToArray());
-                sum = new Mat(sum.Dims, sum.Re.Zip(term.Re, (p, q) => p + q).ToArray());
-            }
-            for (int i = 0; i < sq; i++) sum = LinAlg.MatMul(sum, sum);
-            return sum;
-        });
+            term = LinAlg.MatMul(term, A0);
+            term = new Mat(term.Dims, term.Re.Select(x => x / k).ToArray());
+            sum = new Mat(sum.Dims, sum.Re.Zip(term.Re, (p, q) => p + q).ToArray());
+        }
+        for (int i = 0; i < sq; i++) sum = LinAlg.MatMul(sum, sum);
+        return sum;
     }
 
     static MValue Norm(Mat m, MValue? p)

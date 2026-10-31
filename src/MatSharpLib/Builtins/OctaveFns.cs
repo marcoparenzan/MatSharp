@@ -38,6 +38,68 @@ public static class OctaveFns
             Wrap(it, name, (old, i, a, n) => n < 2 || a.Length < 2 || a[0] is MCell || a[1] is MCell || a.Length > 2 ? old(i, a, n) : SetOpIndices(name, a, n));
         }
         r.F("rcond", a => Num(RCond(it, a[0])));
+        r.F("idivide", a =>
+        {
+            string op = a.Length > 2 && IsStr(a[2]) ? S(a[2]) : "fix";
+            Func<double, double, double> f = op switch
+            {
+                "ceil" => (x, y) => Math.Ceiling(x / y),
+                "floor" => (x, y) => Math.Floor(x / y),
+                "round" => (x, y) => Math.Round(x / y, MidpointRounding.AwayFromZero),
+                "fix" => (x, y) => Math.Truncate(x / y),
+                _ => throw new MatException("Octave:invalid-input-arg", "idivide: unrecognized rounding type \"" + op + "\""),
+            };
+            return MathFns.Binary(a[0], a[1], f, "idivide");
+        });
+        // s = disp (x) returns the text instead of printing it
+        Wrap(it, "disp", (old, i, a, n) =>
+        {
+            if (n < 1) return old(i, a, n);
+            var sw = new StringWriter(); var saved = i.Out; i.Out = sw;
+            try { old(i, a, 0); } finally { i.Out = saved; }
+            return new MValue[] { Mat.Str(sw.ToString()) };
+        });
+        // asin of a real argument outside [-1, 1] is complex: sign(x)*pi/2 - sign(x)*i*log(|x| + sqrt(x^2 - 1)), as in MATLAB and Octave
+        Wrap(it, "asin", (old, i, a, n) =>
+        {
+            if (a.Length != 1 || a[0] is not Mat { Im: null, IsChar: false } x || !x.Re.Any(v => Math.Abs(v) > 1)) return old(i, a, n);
+            var re = new double[x.Numel]; var im = new double[x.Numel];
+            for (int k = 0; k < re.Length; k++)
+            {
+                double v = x.Re[k];
+                if (Math.Abs(v) <= 1 || double.IsNaN(v)) { re[k] = Math.Asin(v); continue; }
+                re[k] = Math.Sign(v) * Math.PI / 2;
+                im[k] = -Math.Sign(v) * Math.Log(Math.Abs(v) + Math.Sqrt(v * v - 1));
+            }
+            return new MValue[] { Ops.Normalize(new Mat(MClass.Double, x.Dims, re, im)) };
+        });
+        r.N("sortrows", (_, a, n) => SortRows(a, n));
+        Wrap(it, "unique", (old, i, a, n) => a.Length > 1 && a.Skip(1).Any(v => v is Mat { IsChar: true } s && s.AsString() == "rows") ? UniqueRows(a, n) : old(i, a, n));
+        r.F("polyder", a =>
+        {
+            var p = M(a[0], "polyder"); int len = p.Numel;
+            if (len <= 1) return Mat.Scalar(0);
+            var d = new double[len - 1];
+            for (int k = 0; k < d.Length; k++) d[k] = p.Re[k] * (len - 1 - k);
+            int first = 0; while (first < d.Length - 1 && d[first] == 0) first++;
+            return Mat.Row(d[first..]);
+        });
+        r.F("polyint", a =>
+        {
+            var p = M(a[0], "polyint"); double c = a.Length > 1 ? D(a[1]) : 0; int len = p.Numel;
+            var res = new double[len + 1];
+            for (int k = 0; k < len; k++) res[k] = p.Re[k] / (len - k);
+            res[len] = c;
+            return Mat.Row(res);
+        });
+        // the original linear/nearest/previous/next interp1 stays for the plain forms; the new one handles spline, pchip/cubic, "extrap" and an extrapolation value
+        Wrap(it, "interp1", (old, i, a, n) =>
+        {
+            bool modern = a.Skip(1).Any(v => v is Mat { IsChar: true } s && s.AsString().ToLowerInvariant() is "spline" or "pchip" or "cubic" or "extrap")
+                || (a.Length > 4 && a[3] is Mat { IsChar: true } && a[4] is Mat { IsChar: false });
+            bool plainVectors = a.Length >= 3 && a[0] is Mat { IsChar: false } x0 && a[1] is Mat { IsChar: false } y0 && a[2] is Mat { IsChar: false } && IsVector(x0) && IsVector(y0);
+            return modern && plainVectors ? new[] { Interp1(a) } : old(i, a, n);
+        });
         Wrap(it, "inv", (old, i, a, n) => n < 2 ? old(i, a, n) : new[] { old(i, a, 1)[0], Num(RCond(i, a[0])) });
         Wrap(it, "det", (old, i, a, n) => n < 2 ? old(i, a, n) : new[] { old(i, a, 1)[0], Num(RCond(i, a[0])) });
         Wrap(it, "factor", (old, i, a, n) => n < 2 ? old(i, a, n) : FactorWithCounts(old(i, a, 1)[0]));
@@ -97,6 +159,7 @@ public static class OctaveFns
         });
 
         // ---- sparse emulation ----
+        r.N("deconv", (_, a, n) => Deconv(a, n));
         r.F("issparse", a => Mat.Bool(a.Length > 0 && a[0] is Mat { Sparse: true }));
         r.F("full", a => a[0] is Mat { Sparse: true } m ? new Mat(m.Class, m.Dims, (double[])m.Re.Clone(), (double[]?)m.Im?.Clone()) : a[0]);
         r.F("nzmax", a => Num(M(a[0]).Re.Count(x => x != 0)));
@@ -130,6 +193,236 @@ public static class OctaveFns
                 return new Mat(MClass.Double, new[] { rows, cols }, res) { Sparse = true };
             });
         }
+    }
+
+    static bool IsVector(Mat m) => m.Dims.Length == 2 && (m.Dims[0] == 1 || m.Dims[1] == 1);
+
+    // ---------------------------------------------------------------- sortrows, unique rows
+    static MValue[] SortRows(MValue[] a, int nargout)
+    {
+        var m = M(a[0], "sortrows");
+        if (m.Dims.Length != 2) throw new MatException("Octave:invalid-input-arg", "sortrows: only 2-D arrays are supported");
+        int rows = m.Dims[0], cols = m.Dims[1];
+        int[] spec = a.Length > 1 && a[1] is Mat c && !c.IsChar ? c.Re.Select(v => (int)v).ToArray() : Enumerable.Range(1, cols).ToArray();
+        foreach (var s in spec) if (s == 0 || Math.Abs(s) > cols) throw new MatException("Octave:index-out-of-bounds", "sortrows: invalid column specification");
+        var order = Enumerable.Range(0, rows).ToArray();
+        int Cmp(int p, int q)
+        {
+            foreach (var s in spec)
+            {
+                int col = Math.Abs(s) - 1;
+                double x = m.Re[col * rows + p], y = m.Re[col * rows + q];
+                int c1 = double.IsNaN(x) ? (double.IsNaN(y) ? 0 : 1) : double.IsNaN(y) ? -1 : x.CompareTo(y);   // NaN sorts last
+                if (c1 != 0) return s < 0 ? -c1 : c1;
+            }
+            return p.CompareTo(q);   // stable
+        }
+        Array.Sort(order, Cmp);
+        var res = new double[m.Numel];
+        for (int j = 0; j < cols; j++) for (int i = 0; i < rows; i++) res[j * rows + i] = m.Re[j * rows + order[i]];
+        var sorted = new Mat(m.Class, m.Dims, res);
+        return nargout < 2 ? new MValue[] { sorted } : new MValue[] { sorted, Mat.Col(order.Select(k => k + 1.0).ToArray()) };
+    }
+
+    static MValue[] UniqueRows(MValue[] a, int nargout)
+    {
+        var m = M(a[0], "unique");
+        int rows = m.Dims[0], cols = m.Numel / Math.Max(rows, 1);
+        var order = Enumerable.Range(0, rows).ToArray();
+        int Cmp(int p, int q)
+        {
+            for (int j = 0; j < cols; j++) { int c1 = m.Re[j * rows + p].CompareTo(m.Re[j * rows + q]); if (c1 != 0) return c1; }
+            return p.CompareTo(q);
+        }
+        Array.Sort(order, Cmp);
+        var keep = new List<int>();   // first occurrence of each distinct row, in sorted order
+        var lastIdx = new List<int>();
+        for (int k = 0; k < order.Length; k++)
+        {
+            if (k > 0 && Cmp(order[k - 1], order[k]) is var d && Enumerable.Range(0, cols).All(j => m.Re[j * rows + order[k - 1]] == m.Re[j * rows + order[k]])) { lastIdx[^1] = order[k]; continue; }
+            keep.Add(order[k]); lastIdx.Add(order[k]);
+        }
+        var res = new double[keep.Count * cols];
+        for (int j = 0; j < cols; j++) for (int i = 0; i < keep.Count; i++) res[j * keep.Count + i] = m.Re[j * rows + keep[i]];
+        var u = new Mat(m.Class, new[] { keep.Count, cols }, res);
+        if (nargout < 2) return new MValue[] { u };
+        var iIdx = Mat.Col(lastIdx.Select(k => k + 1.0).ToArray());
+        var jIdx = new double[rows];
+        for (int i = 0; i < rows; i++)
+            for (int g = 0; g < keep.Count; g++)
+                if (Enumerable.Range(0, cols).All(j => m.Re[j * rows + i] == m.Re[j * rows + keep[g]])) { jIdx[i] = g + 1; break; }
+        return new MValue[] { u, iIdx, Mat.Col(jIdx) }[..Math.Min(3, nargout)];
+    }
+
+    // ---------------------------------------------------------------- interp1 (linear, nearest, previous, next, pchip/cubic, spline; "extrap" or a value)
+    static MValue Interp1(MValue[] a)
+    {
+        var args = a.ToList();
+        bool extrapolate = false; double extrapValue = double.NaN; string method = "linear";
+        for (int k = args.Count - 1; k >= 1; k--)
+        {
+            if (args[k] is Mat { IsChar: true } s)
+            {
+                var t = s.AsString().ToLowerInvariant();
+                if (t == "extrap") extrapolate = true;
+                else if (t is "linear" or "nearest" or "previous" or "next" or "pchip" or "cubic" or "spline") method = t;
+                else if (t == "left" || t == "right") { }
+                else throw new MatException("Octave:invalid-input-arg", "interp1: invalid METHOD '" + t + "'");
+                args.RemoveAt(k);
+            }
+        }
+        // interp1 (y, xi) uses x = 1:n; a trailing numeric after xi is the extrapolation value
+        MValue[] rest = args.ToArray();
+        Mat x, y, xi;
+        if (rest.Length == 2) { y = M(rest[0]); x = Mat.Row(Enumerable.Range(1, y.Numel).Select(v => (double)v).ToArray()); xi = M(rest[1]); }
+        else
+        {
+            x = M(rest[0]); y = M(rest[1]); xi = M(rest[2]);
+            if (rest.Length > 3) { extrapValue = D(rest[3]); extrapolate = false; }
+        }
+        if (x.Numel != y.Numel) throw new MatException("Octave:invalid-input-arg", "interp1: X and Y must be vectors of the same length");
+        if (x.Numel < 2) throw new MatException("Octave:invalid-input-arg", "interp1: minimum of 2 points required in each dimension");
+        var idx = Enumerable.Range(0, x.Numel).OrderBy(i => x.Re[i]).ToArray();
+        var xs = idx.Select(i => x.Re[i]).ToArray(); var ys = idx.Select(i => y.Re[i]).ToArray();
+        for (int k = 1; k < xs.Length; k++) if (xs[k] == xs[k - 1]) throw new MatException("Octave:invalid-input-arg", "interp1: discontinuities not supported for METHOD '" + method + "'");
+        Func<double, double>? curve = method switch { "spline" => Spline(xs, ys), "pchip" or "cubic" => Pchip(xs, ys), _ => null };
+        var res = new double[xi.Numel];
+        for (int k = 0; k < res.Length; k++)
+        {
+            double q = xi.Re[k];
+            if (double.IsNaN(q)) { res[k] = double.NaN; continue; }
+            bool outside = q < xs[0] || q > xs[^1];
+            if (outside && !extrapolate) { res[k] = extrapValue; continue; }
+            if (curve != null) { res[k] = curve(q); continue; }
+            int lo = Array.BinarySearch(xs, q);
+            if (lo >= 0) { res[k] = ys[lo]; continue; }
+            int ins = Math.Clamp(~lo, 1, xs.Length - 1);
+            double x0 = xs[ins - 1], x1 = xs[ins], y0 = ys[ins - 1], y1 = ys[ins];
+            res[k] = method switch
+            {
+                "nearest" => q < x0 ? y0 : q > x1 ? y1 : (q - x0 < x1 - q ? y0 : y1),
+                "previous" => q >= x1 ? y1 : y0,
+                "next" => q <= x0 ? y0 : y1,
+                _ => y0 + (y1 - y0) * (q - x0) / (x1 - x0),
+            };
+        }
+        return new Mat(MClass.Double, xi.Dims, res);
+    }
+
+    /// <summary>Cubic spline with the not-a-knot end conditions (MATLAB's and Octave's default spline).</summary>
+    static Func<double, double> Spline(double[] x, double[] y)
+    {
+        int n = x.Length;
+        if (n == 2) return q => y[0] + (y[1] - y[0]) * (q - x[0]) / (x[1] - x[0]);
+        if (n == 3)
+        {
+            // not-a-knot with three points: the parabola through them
+            double d1 = (y[1] - y[0]) / (x[1] - x[0]), d2 = (y[2] - y[1]) / (x[2] - x[1]);
+            double c = (d2 - d1) / (x[2] - x[0]);
+            return q => y[0] + d1 * (q - x[0]) + c * (q - x[0]) * (q - x[1]);
+        }
+        var h = new double[n - 1]; var d = new double[n - 1];
+        for (int i = 0; i < n - 1; i++) { h[i] = x[i + 1] - x[i]; d[i] = (y[i + 1] - y[i]) / h[i]; }
+        // unknown slopes s[i]; interior equations h[i]*s[i-1] + 2(h[i-1]+h[i]) s[i] + h[i-1]*s[i+1] = 3(h[i]*d[i-1] + h[i-1]*d[i])
+        var A = new double[n, n]; var rhs = new double[n];
+        for (int i = 1; i < n - 1; i++)
+        {
+            A[i, i - 1] = h[i]; A[i, i] = 2 * (h[i - 1] + h[i]); A[i, i + 1] = h[i - 1];
+            rhs[i] = 3 * (h[i] * d[i - 1] + h[i - 1] * d[i]);
+        }
+        A[0, 0] = h[1]; A[0, 1] = h[0] + h[1];
+        rhs[0] = ((2 * h[0] + 3 * h[1]) * h[1] * d[0] + h[0] * h[0] * d[1]) / (h[0] + h[1]);
+        A[n - 1, n - 2] = h[n - 2] + h[n - 3]; A[n - 1, n - 1] = h[n - 3];
+        rhs[n - 1] = (h[n - 2] * h[n - 2] * d[n - 3] + (2 * h[n - 2] + 3 * h[n - 3]) * h[n - 3] * d[n - 2]) / (h[n - 3] + h[n - 2]);
+        var s = SolveDense(A, rhs);
+        return q =>
+        {
+            int i = Array.BinarySearch(x, q); if (i < 0) i = ~i - 1; i = Math.Clamp(i, 0, n - 2);
+            double t = q - x[i], hh = h[i];
+            double c2 = (3 * d[i] - 2 * s[i] - s[i + 1]) / hh, c3 = (s[i] + s[i + 1] - 2 * d[i]) / (hh * hh);
+            return y[i] + s[i] * t + c2 * t * t + c3 * t * t * t;
+        };
+    }
+
+    /// <summary>Piecewise cubic Hermite interpolation (Fritsch-Carlson slopes), as pchip and the "cubic" method.</summary>
+    static Func<double, double> Pchip(double[] x, double[] y)
+    {
+        int n = x.Length;
+        var h = new double[n - 1]; var d = new double[n - 1];
+        for (int i = 0; i < n - 1; i++) { h[i] = x[i + 1] - x[i]; d[i] = (y[i + 1] - y[i]) / h[i]; }
+        var s = new double[n];
+        if (n == 2) { s[0] = s[1] = d[0]; }
+        else
+        {
+            for (int i = 1; i < n - 1; i++)
+            {
+                if (d[i - 1] * d[i] <= 0) { s[i] = 0; continue; }
+                double w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+                s[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+            }
+            s[0] = EndSlope(h[0], h[1], d[0], d[1]); s[n - 1] = EndSlope(h[n - 2], h[n - 3], d[n - 2], d[n - 3]);
+        }
+        return q =>
+        {
+            int i = Array.BinarySearch(x, q); if (i < 0) i = ~i - 1; i = Math.Clamp(i, 0, n - 2);
+            double t = q - x[i], hh = h[i];
+            double c2 = (3 * d[i] - 2 * s[i] - s[i + 1]) / hh, c3 = (s[i] + s[i + 1] - 2 * d[i]) / (hh * hh);
+            return y[i] + s[i] * t + c2 * t * t + c3 * t * t * t;
+        };
+        static double EndSlope(double h0, double h1, double d0, double d1)
+        {
+            double v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+            if (Math.Sign(v) != Math.Sign(d0)) return 0;
+            if (Math.Sign(d0) != Math.Sign(d1) && Math.Abs(v) > 3 * Math.Abs(d0)) return 3 * d0;
+            return v;
+        }
+    }
+
+    static double[] SolveDense(double[,] A, double[] b)
+    {
+        int n = b.Length;
+        for (int c = 0; c < n; c++)
+        {
+            int piv = c;
+            for (int r = c + 1; r < n; r++) if (Math.Abs(A[r, c]) > Math.Abs(A[piv, c])) piv = r;
+            if (piv != c) { for (int k = 0; k < n; k++) (A[c, k], A[piv, k]) = (A[piv, k], A[c, k]); (b[c], b[piv]) = (b[piv], b[c]); }
+            for (int r = c + 1; r < n; r++)
+            {
+                double f = A[r, c] / A[c, c];
+                if (f == 0) continue;
+                for (int k = c; k < n; k++) A[r, k] -= f * A[c, k];
+                b[r] -= f * b[c];
+            }
+        }
+        var x = new double[n];
+        for (int r = n - 1; r >= 0; r--)
+        {
+            double s = b[r];
+            for (int k = r + 1; k < n; k++) s -= A[r, k] * x[k];
+            x[r] = s / A[r, r];
+        }
+        return x;
+    }
+
+    // ---------------------------------------------------------------- deconv: polynomial long division
+    static MValue[] Deconv(MValue[] a, int nargout)
+    {
+        var y = M(a[0], "deconv"); var d = M(a[1], "deconv");
+        if (d.Numel == 0 || d.Re[0] == 0) throw new MatException("Octave:invalid-input-arg", "deconv: divisor cannot be zero");
+        int ly = y.Numel, ld = d.Numel;
+        if (ly < ld) return new MValue[] { Mat.Scalar(0), y }[..Math.Max(1, nargout)];
+        var q = new double[ly - ld + 1];
+        var rem = (double[])y.Re.Clone();
+        for (int k = 0; k < q.Length; k++)
+        {
+            q[k] = rem[k] / d.Re[0];
+            for (int j = 0; j < ld; j++) rem[k + j] -= q[k] * d.Re[j];
+        }
+        for (int k = 0; k < q.Length; k++) rem[k] = 0;
+        bool col = y.Dims[1] == 1 && y.Numel > 1;
+        MValue quotient = col ? Mat.Col(q) : Mat.Row(q);
+        MValue remainder = new Mat(MClass.Double, y.Dims, rem);
+        return new[] { quotient, remainder }[..Math.Max(1, Math.Min(2, nargout))];
     }
 
     // ---------------------------------------------------------------- reduction options

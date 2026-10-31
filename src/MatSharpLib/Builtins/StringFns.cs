@@ -65,7 +65,7 @@ public static class StringFns
         {
             int prec = a.Length > 1 && !IsStr(a[1]) ? I(a[1]) : Math.Max((int)Math.Floor(Math.Log10(Math.Max(m.Re.Where(double.IsFinite).Select(Math.Abs).DefaultIfEmpty(1).Max(), 1e-300))) + 5, 5);
             for (int i = 0; i < cells.Length; i++) cells[i] = Printf.FormatG(m.Re[i], Math.Min(prec, 16));
-            w = cells.Max(s => s.Length) + 2;
+            w = Math.Min(prec, 16) + 7 + (m.Re.Any(x => x < 0) ? 1 : 0);   // Octave/MATLAB: %{p+7}.{p}g
         }
         var lines = new List<string>();
         for (int i = 0; i < rows; i++)

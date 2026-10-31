@@ -32,7 +32,7 @@ public static class MathFns
         return new Mat(rc, m.Dims, res);
     }
 
-    static Mat Binary(MValue a, MValue b, Func<double, double, double> f, string fn)
+    internal static Mat Binary(MValue a, MValue b, Func<double, double, double> f, string fn)
     {
         var x = M(a, fn); var y = M(b, fn);
         return Ops.Zip(x, y, f, Ops.ResultClass(x, y, fn));

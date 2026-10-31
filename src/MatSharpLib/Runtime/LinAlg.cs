@@ -196,6 +196,7 @@ public static class LinAlg
         var tau = new double[kmax];
         for (int k = 0; k < kmax; k++)
         {
+            if (k == m - 1) continue;   // one element left: H = I, as in LAPACK (keeps the sign)
             double norm = 0;
             for (int i = k; i < m; i++) norm = Math.Sqrt(norm * norm + qr[k * m + i] * qr[k * m + i]);
             if (norm == 0) continue;
@@ -278,6 +279,14 @@ public static class LinAlg
                 e >>= 1;
             }
             return result;
+        }
+        if (a.Re.Length == 1 && b.Re.Length != 1 && a.Im == null && a.Re[0] > 0)
+        {
+            Need2D(b);
+            if (b.Dims[0] != b.Dims[1]) throw new MatException("MATLAB:square", "For x^y, at least one argument must be scalar. Use POWER (.^) for elementwise power.");
+            // s^A = expm (log (s) * A)
+            double ls = Math.Log(a.Re[0]);
+            return Builtins.LinAlgFns.Expm(new Mat(b.Dims, b.Re.Select(x => x * ls).ToArray()));
         }
         throw new MatException("MATLAB:UndefinedFunction", "For x^y, at least one argument must be scalar. Use POWER (.^) for elementwise power.");
     }
