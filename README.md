@@ -47,7 +47,8 @@ unchanged. PySharp integration and the full common-core gate remain pending.
 Warnings emitted during Run/RunFile/Eval go to the executing engine's current Err
 writer. Creating another engine no longer redirects them. Thread-local scope is
 restored after execution or exceptions. Use one engine at a time per caller;
-distinct engines may run concurrently. This does not isolate format or tic/toc.
+distinct engines may run concurrently. The subsequent timer-isolation branch also makes implicit tic/toc state per engine;
+format remains process-wide.
 Direct runtime callers still use the legacy shared Ops.Warn fallback.
 
 ## Quick start

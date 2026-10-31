@@ -78,8 +78,9 @@ On the source branch `agent/m1-warning-isolation`, give each MatEngine its own
 output/error writers. Warnings during Run, RunFile and Eval remain with that engine.
 Do not execute the same engine concurrently or change its writers during execution.
 CaptureOutput temporarily replaces writers and restores them on exceptions.
-Direct static runtime calls retain the shared Ops.Warn fallback; format and tic/toc
-are still shared. Interpreter source version preview.4 has not been packaged.
+Direct static runtime calls retain the shared Ops.Warn fallback. On the subsequent
+`agent/m1-timer-isolation` branch, implicit tic/toc belongs to each engine; explicit
+tokens retain their previous encoding. Format is still shared. Interpreter source version preview.4 has not been packaged.
 
 ## Commands
 

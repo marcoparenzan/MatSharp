@@ -37,6 +37,7 @@ public sealed partial class Interp
     readonly Dictionary<string, Program?> fileCache = new();
     public string? LastError;
     readonly Action<string> warningSink;
+    internal double LastTic;
 
     struct EndCtx { public MValue Base; public int Pos, N; }
     readonly List<EndCtx> endStack = new();

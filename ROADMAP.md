@@ -1,5 +1,13 @@
 # MatSharp roadmap
 
+## M-1 timer origin isolated (source branch, 2026-10-31)
+
+LastTic moved into Interp; shared read-only monotonic clock retained for explicit
+handle compatibility. Unit baseline169/169, after172/172. Octave before/after:
+3265/5914 blocks pass, differential515/525 same. Source interpreter preview.5,
+no package produced. Full gate after timer change remains pending; prior warning
+gate is historical. Format remains process-wide, so M-1 is not fully resolved.
+
 ## M-1 warning routing fixed (source branch, 2026-10-31)
 
 A deterministic regression test proved that construction of a second engine stole

@@ -10,7 +10,6 @@ namespace MatSharpLib.Builtins;
 public static class SystemFns
 {
     static readonly Stopwatch Clock = Stopwatch.StartNew();
-    static double lastTic;
 
     static bool LooksLikeId(string s)
     {
@@ -190,15 +189,15 @@ public static class SystemFns
         r.V("quit", (it, a) => throw new ExitException(a.Length > 0 ? I(a[0]) : 0));
 
         // ---- timing
-        r.F("tic", a => { lastTic = Clock.Elapsed.TotalSeconds; return Num(lastTic); });
+        r.FI("tic", (it, a) => { it.LastTic = Clock.Elapsed.TotalSeconds; return Num(it.LastTic); });
         r.N("tic", (it, a, n) =>
         {
-            lastTic = Clock.Elapsed.TotalSeconds;
-            return n > 0 ? One(Mat.Of(MClass.UInt64, lastTic * 1e6)) : None;
+            it.LastTic = Clock.Elapsed.TotalSeconds;
+            return n > 0 ? One(Mat.Of(MClass.UInt64, it.LastTic * 1e6)) : None;
         });
         r.N("toc", (it, a, n) =>
         {
-            double t0 = a.Length > 0 ? ((Mat)a[0]).Re[0] / 1e6 : lastTic;
+            double t0 = a.Length > 0 ? ((Mat)a[0]).Re[0] / 1e6 : it.LastTic;
             double el = Clock.Elapsed.TotalSeconds - t0;
             if (n > 0) return One(Num(el));
             it.Out.Write($"Elapsed time is {el:0.######} seconds.\n");

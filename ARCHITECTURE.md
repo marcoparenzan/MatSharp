@@ -14,6 +14,16 @@ Shared writes bypass interpreter copy-on-write and need external synchronization
 The source ProjectReference replaces the old NDSharp package pin because ArrayView
 has not been packed. Deployment must provide the new NDSharp DLL; no release produced.
 
+## Per-engine implicit timer origin
+
+SystemFns retains a shared monotonic read-only Stopwatch for explicit timestamp
+compatibility, but LastTic belongs to Interp. Both tic registrations and zero-argument
+toc use that engine field. Explicit tokens remain UInt64-class microseconds encoded
+in Mat's double storage; decoding/order unchanged. Default no-tic origin remains zero.
+Three tests cover cross-engine reset, explicit handles and persistence between Run
+calls. Tests use lower elapsed-time bounds, not a brittle maximum scheduler delay.
+Octave suite/differential counts unchanged. Format state remains shared.
+
 ## Engine-scoped warning routing
 
 Interp owns its warning delegate; construction no longer mutates Ops.Warn.
