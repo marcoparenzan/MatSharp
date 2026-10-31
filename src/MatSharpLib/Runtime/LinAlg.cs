@@ -132,7 +132,7 @@ public static class LinAlg
         if (m == n)
         {
             var f = Lu(a.Re, n);
-            if (f.Singular) Ops.Warn("Matrix is singular to working precision.");
+            if (f.Singular) Ops.EmitWarning("Matrix is singular to working precision.");
             return new Mat(MClass.Double, new[] { n, nrhs }, LuSolve(f, b.Re, nrhs));
         }
         return new Mat(MClass.Double, new[] { n, nrhs }, LeastSquares(a.Re, m, n, b.Re, nrhs));
@@ -235,7 +235,7 @@ public static class LinAlg
         if (a.Im != null) throw new MatException("MATLAB:UndefinedFunction", "Complex inverse is not supported yet.");
         int n = a.Dims[0];
         var f = Lu(a.Re, n);
-        if (f.Singular) Ops.Warn("Matrix is singular to working precision.");
+        if (f.Singular) Ops.EmitWarning("Matrix is singular to working precision.");
         var id = new double[n * n];
         for (int i = 0; i < n; i++) id[i * n + i] = 1;
         if (f.Singular && Enumerable.Range(0, n).Any(i => f.LU[i * n + i] == 0))

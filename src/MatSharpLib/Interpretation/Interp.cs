@@ -36,6 +36,7 @@ public sealed partial class Interp
     public const int MaxDepth = 256;
     readonly Dictionary<string, Program?> fileCache = new();
     public string? LastError;
+    readonly Action<string> warningSink;
 
     struct EndCtx { public MValue Base; public int Pos, N; }
     readonly List<EndCtx> endStack = new();
@@ -43,7 +44,7 @@ public sealed partial class Interp
     public Interp()
     {
         scope = baseScope;
-        Ops.Warn = msg => Err.Write("Warning: " + msg + "\n");
+        warningSink = msg => Err.Write("Warning: " + msg + "\n");
         BuiltinRegistry.RegisterAll(this);
     }
 
@@ -78,8 +79,14 @@ public sealed partial class Interp
     // ---------------------------------------------------------------- running
     public void Run(Program prog)
     {
-        Hoist(prog.Body);
-        Exec(prog.Body);
+        var previous = Ops.ScopedWarning;
+        Ops.ScopedWarning = warningSink;
+        try
+        {
+            Hoist(prog.Body);
+            Exec(prog.Body);
+        }
+        finally { Ops.ScopedWarning = previous; }
     }
 
     void Hoist(List<Stmt> body)

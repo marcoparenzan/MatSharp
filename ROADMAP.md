@@ -1,5 +1,15 @@
 # MatSharp roadmap
 
+## M-1 warning routing fixed (source branch, 2026-10-31)
+
+A deterministic regression test proved that construction of a second engine stole
+warnings from the first. Interp.Run now scopes routing per execution thread and
+restores the previous sink in finally; direct runtime fallback preserved.
+Baseline 166/166, after 169/169; full ecosystem gate 33/33 with no-images,
+report 20261031-162418. Source interpreter preview.4, no package produced.
+Format and tic/toc remain process-wide; M-1 is only partially resolved.
+Earlier process-wide warning-sink descriptions below are historical for engine Run.
+
 ## Language common core — step 0 (source branch, partial)
 
 MatArrayViews provides explicit real-double shared-storage export/import in the

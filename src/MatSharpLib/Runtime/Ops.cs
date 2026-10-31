@@ -7,6 +7,11 @@ public static class Ops
 {
     public static Action<string> Warn = _ => { };
 
+    [ThreadStatic]
+    internal static Action<string>? ScopedWarning;
+
+    internal static void EmitWarning(string message) => (ScopedWarning ?? Warn)(message);
+
     static MatException Incompatible() => new("MATLAB:sizeDimensionsMustMatch", "Arrays have incompatible sizes for this operation.");
 
     static Mat Num(MValue v, string op)

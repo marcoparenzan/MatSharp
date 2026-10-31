@@ -42,6 +42,14 @@ bridge now references the NDSharp source project; MatSharpLib remains dependency
 Shared writes bypass interpreter copy-on-write. Existing ToNd/FromNd behaviour is
 unchanged. PySharp integration and the full common-core gate remain pending.
 
+## Engine warning isolation (source branch)
+
+Warnings emitted during Run/RunFile/Eval go to the executing engine's current Err
+writer. Creating another engine no longer redirects them. Thread-local scope is
+restored after execution or exceptions. Use one engine at a time per caller;
+distinct engines may run concurrently. This does not isolate format or tic/toc.
+Direct runtime callers still use the legacy shared Ops.Warn fallback.
+
 ## Quick start
 
 ```powershell

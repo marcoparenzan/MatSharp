@@ -72,6 +72,15 @@ Only real dense double matrices are supported. Arbitrary strided views cannot be
 represented by Mat without copying; use the existing `Bridge.FromNd` for conversion.
 Do not mutate shared buffers during interpreter execution.
 
+## Multiple engines and warnings
+
+On the source branch `agent/m1-warning-isolation`, give each MatEngine its own
+output/error writers. Warnings during Run, RunFile and Eval remain with that engine.
+Do not execute the same engine concurrently or change its writers during execution.
+CaptureOutput temporarily replaces writers and restores them on exceptions.
+Direct static runtime calls retain the shared Ops.Warn fallback; format and tic/toc
+are still shared. Interpreter source version preview.4 has not been packaged.
+
 ## Commands
 
 ```text

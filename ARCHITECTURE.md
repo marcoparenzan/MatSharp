@@ -14,6 +14,17 @@ Shared writes bypass interpreter copy-on-write and need external synchronization
 The source ProjectReference replaces the old NDSharp package pin because ArrayView
 has not been packed. Deployment must provide the new NDSharp DLL; no release produced.
 
+## Engine-scoped warning routing
+
+Interp owns its warning delegate; construction no longer mutates Ops.Warn.
+Interp.Run saves a thread-local scoped sink, installs the current engine sink, and
+restores it in finally. LinAlg warning sites use EmitWarning, which prefers scoped
+routing and otherwise retains the public legacy Ops.Warn fallback for direct calls.
+This fits synchronous engine execution on its dedicated large-stack thread; it is
+not an async-context contract. Direct Interp.Exec/Call without Run is not covered.
+Three regression tests cover constructor ownership, error/capture paths and eight
+concurrent engines. No process-wide test serialization or weakened assertion used.
+
 ## 1. Overview
 
 A classic **tree-walking interpreter**, the same pipeline as PySharp:
