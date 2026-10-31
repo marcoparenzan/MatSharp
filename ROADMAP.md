@@ -1,5 +1,16 @@
 # MatSharp roadmap
 
+## Engine-state consolidation verified — 2026-10-31
+
+Warnings, implicit timer origin and short/long display format are isolated in engine
+execution. Combined no-images gate passed33/33 (report20261031-181300); all five
+inspected repositories clean after execution. MatSharp175/175, source Core129/129.
+Octave before/after remained3265/5914 and515/525. No failure waived, test serialized
+or expected value weakened. Direct runtime fallbacks and execution outside Run remain
+excluded; no claim of same-engine concurrent or async execution safety. M-1 scoped
+implementation awaits review, not a universal thread-safety certification.
+Earlier pending-gate notes below are historical. No package or image review produced.
+
 ## M-1 format isolated (source branch, 2026-10-31)
 
 Per-engine format state scoped during Run; legacy unscoped Display.LongFormat
