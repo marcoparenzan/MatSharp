@@ -513,8 +513,26 @@ public static class OctaveFns
     // ---------------------------------------------------------------- cummax / cummin
     static MValue[] CumExtremum(MValue[] a, int nargout, bool max)
     {
-        var m = M(a[0], max ? "cummax" : "cummin");
-        int dim = ReduceFns.DimArg(a, 1);
+        // options: "reverse" scans from the end, "includenan" lets NaN propagate, "linear" returns linear indices
+        bool reverse = false, includeNaN = false, linear = false;
+        var args = new List<MValue>();
+        foreach (var v in a)
+        {
+            if (v is Mat { IsChar: true } s)
+            {
+                switch (s.AsString().ToLowerInvariant())
+                {
+                    case "reverse": reverse = true; continue;
+                    case "includenan": includeNaN = true; continue;
+                    case "omitnan": continue;
+                    case "linear": linear = true; continue;
+                    default: throw new MatException("Octave:invalid-input-arg", (max ? "cummax" : "cummin") + ": invalid option '" + s.AsString() + "'");
+                }
+            }
+            args.Add(v);
+        }
+        var m = M(args[0], max ? "cummax" : "cummin");
+        int dim = ReduceFns.DimArg(args.ToArray(), 1);
         if (dim < 0) dim = ReduceFns.DefaultDim(m);
         var ln = ReduceFns.LaneOf(m.Dims, dim);
         var res = new double[m.Re.Length]; var idx = new double[m.Re.Length];
@@ -522,12 +540,19 @@ public static class OctaveFns
             for (int i = 0; i < ln.Inner; i++)
             {
                 int b = o * ln.Len * ln.Inner + i;
-                double s = double.NaN; int si = 0;
-                for (int q = 0; q < ln.Len; q++)
+                double s = double.NaN; int si = reverse ? ln.Len - 1 : 0; bool sawNaN = false;
+                for (int step = 0; step < ln.Len; step++)
                 {
+                    int q = reverse ? ln.Len - 1 - step : step;
                     double v = m.Re[b + q * ln.Inner];
-                    if (double.IsNaN(s) ? !double.IsNaN(v) : (max ? v > s : v < s)) { s = v; si = q; }
-                    res[b + q * ln.Inner] = s; idx[b + q * ln.Inner] = si + 1;
+                    if (includeNaN)
+                    {
+                        if (!sawNaN && double.IsNaN(v)) { sawNaN = true; s = v; si = q; }
+                        else if (!sawNaN && (double.IsNaN(s) || (max ? v > s : v < s))) { s = v; si = q; }
+                    }
+                    else if (double.IsNaN(s) ? !double.IsNaN(v) : (max ? v > s : v < s)) { s = v; si = q; }
+                    res[b + q * ln.Inner] = s;
+                    idx[b + q * ln.Inner] = linear ? b + si * ln.Inner + 1 : si + 1;
                 }
             }
         var rc = m.IsInteger || m.Class == MClass.Single ? m.Class : MClass.Double;

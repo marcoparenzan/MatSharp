@@ -206,3 +206,25 @@ public class OctaveDiffRegressionTests
         Assert.Equal(-1, T.N("interp1([1 2 3],[4 5 7],5,'linear',-1)"), 12);
     }
 }
+
+public class CumulativeExtremumOptionTests
+{
+    [Fact]
+    public void ReverseScansFromTheEnd()
+    {
+        Assert.Equal("[5 5 5 5]", T.M("w", "[w, iw] = cummax([1 3 2 5], 'reverse');"));
+        Assert.Equal("[4 4 4 4]", T.M("iw", "[w, iw] = cummax([1 3 2 5], 'reverse');"));
+        Assert.Equal("[3 3 3 4]", T.M("iw", "[w, iw] = cummin([5 6 2 3], 'reverse');"));   // from the end: 3 (pos 4), then 2 (pos 3) stays the minimum
+    }
+
+    [Fact]
+    public void IncludeNanPropagatesFromTheFirstNan()
+        => Assert.Equal("[1 3 NaN NaN]", T.M("cummax([1 3 NaN 5], 'includenan')"));
+
+    [Fact]
+    public void LinearIndicesAcrossRows()
+    {
+        Assert.Equal("[1 2 3;1 1 1]", T.M("iw", "[w, iw] = cummax([1 2 3;0 0 0], 2);"));   // ties keep the first index
+        Assert.Equal("[1 3;2 2]", T.M("iw", "[w, iw] = cummax([1 3;0 0], 2, 'linear');"));   // linear indices into the 2x2 array
+    }
+}
