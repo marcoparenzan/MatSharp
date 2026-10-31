@@ -4,6 +4,7 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 
 | # | Point | Status |
 | --- | --- | --- |
+| M-13 | Common-core step 0: optional MatArrayViews adapter supports real dense double whole-buffer column-major storage. Arbitrary strided import, other classes and complex storage are not zero-copy supported. PySharp and ecosystem gate pending. | partial |
 | M-1 | Three pieces of state are process-wide statics, so one engine's setting leaks into another: `tic`/`toc` (`SystemFns.lastTic`), `format long` (`Display.LongFormat`), warning sink (`Ops.Warn`). Plan: move them into `Interp`, add multi-engine tests, document the thread-safety contract. | open |
 | M-2 | **VS Code extension** `marcoparenzan.matsharp` 0.1.0 is built and installed (run file, run and show figures, run selection, REPL, status bar). Open: diagnostics, IntelliSense, debugger, a click-through test in VS Code (only the command building and text clean-up are unit-tested, 8 tests), and the grammar was not rendered in VS Code. | partly done |
 | M-3 | **Jupyter kernel** (roadmap M4): there is no MatSharp kernel, so no notebooks. It would follow `PySharpKernel` as a JupyterSharp plugin (`JupyterSharp.Kernels.MatSharp`). | open |

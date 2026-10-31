@@ -1,5 +1,13 @@
 # MatSharp roadmap
 
+## Language common core — step 0 (source branch, partial)
+
+MatArrayViews provides explicit real-double shared-storage export/import in the
+optional NDSharp bridge. Five new tests bring the Release suite from 161 to 166
+passed. Existing builtins and conversion methods are unchanged. Bridge source
+version is 0.1.1-net11-preview.4 and uses sibling NDSharp source; no package produced.
+PySharp adapter and full ecosystem gate remain pending; this is not step-0 completion.
+
 ## Current ecosystem status — 2026-10-28
 
 The active ecosystem targets .NET 11 RC3. Current names are MathemaSharp (formerly Numbers) and JupyterSharp (formerly JupyterNet); historical references below retain the old names. The full ecosystem gate passed, including packaged typed language interop: Decimal128 precision at 1e-25 survives the registered LU/QR solver adapter. Generic real 2D matrices and typed backslash are implemented; underdetermined systems and typed complex/N-D support remain open. See MathemaSharp/USAGE.md and ROADMAP.md for current contracts. The milestone counts below are historical, not current suite totals.

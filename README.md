@@ -34,6 +34,14 @@ src/MatSharp.slnx
 samples/navierstokes/      cavity.m (port of NavierStokes.Core/CavitySolver.cs), ns_selftest.m (Ghia check), ns_plots.m (3 figures)
 ```
 
+## Typed zero-copy view bridge (source branch)
+
+`MatArrayViews.ToView` and `FromView`, in `MatSharpLib.NDSharpBridge`, provide
+explicit shared-storage interop for real dense class-double matrices. The optional
+bridge now references the NDSharp source project; MatSharpLib remains dependency-free.
+Shared writes bypass interpreter copy-on-write. Existing ToNd/FromNd behaviour is
+unchanged. PySharp integration and the full common-core gate remain pending.
+
 ## Quick start
 
 ```powershell

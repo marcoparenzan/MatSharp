@@ -54,6 +54,24 @@ There is **no MatSharp kernel yet** (roadmap M4). Until then, MATLAB code can be
 
 Without the extension, run a file from a terminal with `matsharp run file.m`.
 
+## Typed views from a source checkout
+
+Reference `src/MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj` and keep the sibling
+NDSharp checkout available. The source bridge requires its new ArrayView API;
+installed preview packages do not provide this adapter yet.
+
+```csharp
+using MatSharpLib.NDSharpBridge;
+using MatSharpLib.Runtime;
+var matrix = Mat.Matrix(2, 2, [1, 2, 3, 4]);
+var view = MatArrayViews.ToView(matrix);
+var restored = MatArrayViews.FromView(view); // same double[]
+```
+
+Only real dense double matrices are supported. Arbitrary strided views cannot be
+represented by Mat without copying; use the existing `Bridge.FromNd` for conversion.
+Do not mutate shared buffers during interpreter execution.
+
 ## Commands
 
 ```text

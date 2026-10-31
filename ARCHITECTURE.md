@@ -2,6 +2,18 @@
 
 Design decisions, with the *why*, so they can be revisited when the library is wired to NDSharp / Numbers.
 
+## Typed view adapter (common-core step 0, partial)
+
+`MatArrayViews` lives in the optional NDSharp bridge, not the dependency-free
+interpreter core. Export snapshots metadata and shares real dense class-double
+storage. Complex, class-tagged and sparse-flagged matrices are rejected. Import
+requires whole-buffer column-major storage and zero offset; singleton strides are
+irrelevant, while arbitrary slices/broadcast/reversal are rejected rather than copied.
+Rank-zero imports become 1x1; rank-one imports explicitly become row vectors.
+Shared writes bypass interpreter copy-on-write and need external synchronization.
+The source ProjectReference replaces the old NDSharp package pin because ArrayView
+has not been packed. Deployment must provide the new NDSharp DLL; no release produced.
+
 ## 1. Overview
 
 A classic **tree-walking interpreter**, the same pipeline as PySharp:
