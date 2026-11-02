@@ -28,6 +28,7 @@ public static class NDSharpFunctions
 
         EigFunctions.Register(it);
         MathemaFunctions.Register(it);
+        ReductionFunctions.Register(it);
     }
 
     static int FirstNonSingleton(Mat m)

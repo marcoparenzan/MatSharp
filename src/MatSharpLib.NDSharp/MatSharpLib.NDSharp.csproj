@@ -1,18 +1,19 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>MatSharp.NDSharp</PackageId>
-    <Version>0.1.1-net11-preview.4</Version>
+    <Version>0.1.1-net11-preview.5</Version>
     <Authors>Marco Parenzan</Authors>
-    <Description>Bridge between MatSharp (MATLAB interpreter) and NDSharp: FFT family and Mat/NDArray conversion.</Description>
+    <Description>Bridge between MatSharp (MATLAB interpreter) and NDSharp: FFT family, Mat/NDArray conversion and the MathemaSharp lane kernels for reductions and scans.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
     <ProjectReference Include="../../../NDSharp/src/NDSharp/NDSharp.csproj" />
     <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.LinearAlgebra/MathemaSharp.LinearAlgebra.csproj" />
+    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Kernels/MathemaSharp.Kernels.csproj" />
   </ItemGroup>
 </Project>

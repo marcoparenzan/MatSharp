@@ -1,5 +1,21 @@
 # MatSharp roadmap
 
+## Language common core — step 2: reductions and scans on the shared kernels (2026-11-02)
+
+`MatSharpLib.NDSharp/ReductionFunctions.cs` (registered by `NDSharpFunctions.Register`, so by the `matsharp` tool) routes plain calls of
+`sum prod mean median range var std max min cumsum cumprod cummax cummin diff` on non-empty real double arrays to `MathemaSharp.Kernels`
+(MATLAB defaults: sum/prod/mean/median propagate NaN, min/max/cummax/cummin omit it, var/std divide by N−1 or N with `w`, a single element gives 0,
+1-based indices). Everything else goes to the builtin that was registered before, unchanged: integer, single, logical, char and complex inputs, empty
+arrays, `'all'`, `'omitnan'`/`'native'`, weight vectors, several dimensions, any call with more than one output except `[m, i] = max/min(x)`,
+`diff` past the length of the dimension.
+
+* **`MatSharpLib` itself is unchanged and stays dependency-free**, so the plain `MatEngine` (and the Octave suite harness) keep the original builtins; the kernels are active where the bridge is registered. COMMON-CORE asks for "both adapters switched": this is the part that can be done without a dependency (AGENT-RULES 3.3).
+* Bridge version 0.1.1-net11-preview.5 (project reference to the Kernels source; no package produced).
+* Tests: Release suite 175 (baseline) → 301 passed. `ReductionBridgeTests` runs 119 expressions in a plain engine and in a bridged one and compares class, size and values (1e-12 relative), checks that plain calls reach the kernels and others do not, and the multi-output forms.
+* `OctaveDiff` (which registers the bridge): 525 cases, 515 same, 10 different, the same ten as before. The Octave embedded tests, run with the bridge registered through a copy of the harness kept outside the repository: see the hand-off report for the block-by-block comparison.
+* Behaviour change: `median([realmax realmax])` was `Inf` (the sum overflowed) and is `realmax`; `median` of values of opposite sign near `realmax` is 0, not `Inf`.
+* Not routed: `mode`, `any`, `all`, `nnz`, `trapz`, `cumtrapz`, `histc`, `sort` and the rest of the §5.3 list; `any`/`all` treat NaN as zero in the original (MATLAB: non-zero), a defect left as it is.
+
 ## Engine-state consolidation verified — 2026-10-31
 
 Warnings, implicit timer origin and short/long display format are isolated in engine
