@@ -107,4 +107,50 @@ public class StatisticsFunctionsTests
         Assert.Equal(new[] { 2.0 }, Values(e, "quantile([1 2 3], 0.5)"));
         Assert.Equal(new[] { 6.0 }, Values(e, "sum([1 2 3])"));
     }
+
+    // gradient: values and shapes as GNU Octave 11.3.0 gives them (ops/OctaveDiff.cs)
+    [Fact]
+    public void GradientOfVectors()
+    {
+        var e = Make();
+        Assert.Equal(new[] { 3.0, 4.0, 6.0, 7.0 }, Values(e, "gradient([1 4 9 16])"));
+        Assert.Equal(new[] { 4, 1 }, Dims(e, "gradient([1 4 9 16]')"));
+        Assert.Equal(new[] { 1.5, 2.0, 3.0, 3.5 }, Values(e, "gradient([1 4 9 16], 2)"));
+        Assert.Equal(0.0, Values(e, "gradient(5)")[0]);
+    }
+
+    [Fact]
+    public void GradientWithCoordinatesUsesCentralDifferences()
+    {
+        var v = Values(Make(), "gradient([1 4 9 16], [0 1 3 6])");   // Octave: 3 2.66667 2.4 2.33333 (not NumPy's second-order formula)
+        Assert.Equal(3.0, v[0], 12);
+        Assert.Equal(8.0 / 3.0, v[1], 12);
+        Assert.Equal(2.4, v[2], 12);
+        Assert.Equal(7.0 / 3.0, v[3], 12);
+    }
+
+    [Fact]
+    public void GradientOfMatricesGivesDxAndDy()
+    {
+        var e = Make();
+        e.Run("[dx, dy] = gradient([1 2 4; 3 7 12; 6 13 20]);");
+        Assert.Equal(new[] { 1.0, 4.0, 7.0, 1.5, 4.5, 7.0, 2.0, 5.0, 7.0 }, ((Mat)e.GetVariable("dx")!).Re);   // column-major
+        Assert.Equal(new[] { 2.0, 2.5, 3.0, 5.0, 5.5, 6.0, 8.0, 8.0, 8.0 }, ((Mat)e.GetVariable("dy")!).Re);
+        Assert.Equal(new[] { 4, 4 }, Dims(e, "gradient(magic(4), 1, 2)"));
+        Assert.Equal(new[] { 2, 3, 4 }, Dims(e, "gradient(reshape(1:24, 2, 3, 4))"));
+    }
+
+    [Fact]
+    public void GradientNanSingleAndErrors()
+    {
+        var e = Make();
+        var nan = Values(e, "gradient([1 NaN 9 16])");
+        Assert.Equal(new[] { true, false, true, false }, nan.Select(double.IsNaN).ToArray());   // the NaN at 2 only reaches its two neighbours; the central value at 2 uses 9 - 1 (as Octave)
+        Assert.Equal(MClass.Single, ((Mat)e.Eval("gradient(single([1 4 9 16]))")).Class);
+        Assert.Throws<MatException>(() => e.Eval("gradient(int8([1 4 9 16]))"));
+        Assert.Throws<MatException>(() => e.Eval("gradient([1 2 3], [0 1])"));
+        Assert.Throws<MatException>(() => e.Eval("gradient()"));
+        var undefined = Make(kernels: false);
+        Assert.Throws<MatException>(() => undefined.Eval("gradient([1 2 3])"));
+    }
 }

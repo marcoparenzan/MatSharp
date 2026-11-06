@@ -7,7 +7,8 @@ using static MatSharpLib.Interpretation.A;
 
 namespace MatSharpLib.Kernels;
 
-/// <summary>MATLAB/Octave functions that exist only with the kernels package: <c>quantile</c> and <c>prctile</c>, on <see cref="Statistics.Quantile{T}"/>.
+/// <summary>MATLAB/Octave functions that exist only with the kernels package: <c>quantile</c> and <c>prctile</c> (on <see cref="Statistics.Quantile{T}"/>) and
+/// <c>gradient</c> (on <see cref="Statistics.Gradient{T}(ReadOnlySpan{T}, Lane, T, Span{T})"/>, vectors and matrices, scalar or coordinate spacing, central differences as Octave).
 /// MatSharp itself does not have them, so an engine that never calls <see cref="Register(Interp)"/> works as before and reports them as undefined.
 /// Defaults as Octave: probabilities <c>[0 .25 .5 .75 1]</c>, the first non-singleton dimension, method 5 (Hazen); NaN values are ignored.
 /// Real double, single and integer input is handled (single gives single, integers give double, as Octave); logical, char and complex input are errors.
@@ -20,6 +21,81 @@ public static class StatisticsFunctions
         var r = new Reg(it);
         r.F("quantile", a => Quantile(a, 1.0, "quantile"));
         r.F("prctile", a => Quantile(a, 100.0, "prctile"));
+        r.N("gradient", (_, a, nargout) => Gradient(a, nargout));
+    }
+
+    // ------------------------------------------------------------------ gradient
+
+    static MValue[] Gradient(MValue[] a, int nargout)
+    {
+        const string fn = "gradient";
+        if (a.Length < 1) throw Err(fn, "invalid number of arguments");
+        var m = M(a[0], fn);
+        if (m.Class is not (MClass.Double or MClass.Single) || m.Im is not null) throw Err(fn, "M must be a floating point vector or array");
+        bool single = m.Class == MClass.Single;
+        if (m.Numel == 1) return One(new Mat(m.Class, [1, 1], [0.0]));
+        bool vector = m.Dims[0] == 1 || m.Dims[1] == 1;
+        // Octave: for a vector, one output along the vector; for a matrix [dx, dy], dx along the columns (dim 2), dy along the rows (dim 1).
+        // For an array of N dimensions: [dx, dy, dz, ...] along dimensions 2, 1, 3, 4, ...
+        int[] dims = vector ? [m.Dims[0] == 1 ? 1 : 0] : Enumerable.Range(0, m.Dims.Length).Select(i => i == 0 ? 1 : i == 1 ? 0 : i).ToArray();
+        int outputs = nargout <= 1 ? 1 : nargout;
+        if (outputs > dims.Length) throw Err(fn, "too many output arguments");
+        var spacing = new MValue?[dims.Length];
+        if (vector)
+        {
+            if (a.Length > 3) throw Err(fn, "invalid number of arguments");
+            if (a.Length >= 2) spacing[0] = a[1];   // Octave takes the first spacing argument for a vector and ignores the others
+        }
+        else if (a.Length == 2)
+        {
+            if (a[1].Numel != 1) throw Err(fn, "a single spacing argument for an array must be a scalar");
+            for (int i = 0; i < spacing.Length; i++) spacing[i] = a[1];
+        }
+        else if (a.Length > 2)
+        {
+            if (a.Length - 1 != dims.Length) throw Err(fn, "give one spacing argument per dimension");
+            for (int i = 0; i < spacing.Length; i++) spacing[i] = a[1 + i];
+        }
+
+        var results = new MValue[outputs];
+        for (int o = 0; o < outputs; o++)
+        {
+            int dim = dims[o];
+            int n = m.Dims[dim];
+            var lane = Lane.ForColumnMajorDim(m.Dims, dim);
+            var dst = new double[m.Numel];
+            if (n >= 2)
+            {
+                var sp = spacing[o];
+                if (single) RunSingle(m, lane, sp, dst, fn, n); else RunDouble(m, lane, sp, dst, fn, n);
+            }
+            results[o] = new Mat(m.Class, (int[])m.Dims.Clone(), dst);
+        }
+        return results;
+    }
+
+    static void RunDouble(Mat m, Lane lane, MValue? spacing, double[] dst, string fn, int n)
+    {
+        if (spacing is null) { Statistics.Gradient<double>(m.Re, lane, 1.0, dst); return; }
+        var sp = M(spacing, fn);
+        if (sp.Numel == 1) { Statistics.Gradient<double>(m.Re, lane, sp.Re[0], dst); return; }
+        if (sp.Numel != n) throw Err(fn, "spacing vectors must have as many elements as M has along that dimension");
+        Statistics.Gradient<double>(m.Re, lane, sp.Re, dst, GradientScheme.Central);
+    }
+
+    static void RunSingle(Mat m, Lane lane, MValue? spacing, double[] dst, string fn, int n)
+    {
+        var src = m.Re.Select(v => (float)v).ToArray();
+        var res = new float[dst.Length];
+        if (spacing is null) Statistics.Gradient<float>(src, lane, 1f, res);
+        else
+        {
+            var sp = M(spacing, fn);
+            if (sp.Numel == 1) Statistics.Gradient<float>(src, lane, (float)sp.Re[0], res);
+            else if (sp.Numel != n) throw Err(fn, "spacing vectors must have as many elements as M has along that dimension");
+            else Statistics.Gradient<float>(src, lane, sp.Re.Select(v => (float)v).ToArray(), res, GradientScheme.Central);
+        }
+        for (int i = 0; i < res.Length; i++) dst[i] = res[i];
     }
 
     static QuantileMethod MethodOf(int number, string fn) => number switch

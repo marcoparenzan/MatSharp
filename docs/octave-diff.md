@@ -6,12 +6,12 @@ Octave: GNU Octave (x86_64-w64-mingw32) version 11.3.0. Run on 2026-11-06.
 
 | | Cases |
 |---|---:|
-| Total | 560 |
-| Same result | 549 (98.0%) |
+| Total | 578 |
+| Same result | 567 (98.1%) |
 | Different | 11 |
 | — of which MatSharp raises an error and Octave does not | 2 |
 | — of which Octave raises an error and MatSharp does not | 1 |
-| Error on both sides (counted as same) | 3 |
+| Error on both sides (counted as same) | 5 |
 
 ## Differences
 
