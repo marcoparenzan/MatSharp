@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>MatSharp.JupyterSharp.Kernel</PackageId>
+    <Version>0.1.0-net11-preview.1</Version>
+    <Authors>Marco Parenzan</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>A JupyterSharp kernel plugin that runs MATLAB/Octave cells on MatSharp's own interpreter, with the workspace shared across cells and figures shown inline. MatSharp implements it; JupyterSharp only loads it.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The plugin contract, resolved from the local feed. JupyterSharp.Host loads this project's published output as a plugin. -->
+    <PackageReference Include="JupyterSharp.Kernels.Abstractions" Version="0.3.1-net11-preview.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
+    <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
+    <ProjectReference Include="..\MatSharpLib.Kernels\MatSharpLib.Kernels.csproj" />
+    <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
+  </ItemGroup>
+</Project>
