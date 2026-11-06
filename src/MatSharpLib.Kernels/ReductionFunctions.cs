@@ -1,13 +1,16 @@
+// Copyright (c) 2026 Marco Parenzan
+// Licensed under the MIT License. See the LICENSE file in the project root.
 using MathemaSharp.Kernels;
 using MatSharpLib.Runtime;
 using MatSharpLib.Interpretation;
 using static MatSharpLib.Interpretation.A;
-namespace MatSharpLib.NDSharpBridge;
+namespace MatSharpLib.Kernels;
 
 /// <summary>Routes the plain real-double calls of MATLAB's reductions and scans to the shared lane kernels of
 /// <c>MathemaSharp.Kernels</c>. Anything else (integer, single, logical, char, complex, empty arrays, 'all', 'omitnan', 'native',
-/// weight vectors, several dimensions) is handed to the builtin that was registered before, unchanged. MatSharpLib itself
-/// stays dependency-free, so the kernels are active only where this bridge is registered (the <c>matsharp</c> tool).
+/// weight vectors, several dimensions) is handed to the builtin that was registered before, unchanged. This package is optional:
+/// MatSharpLib does not reference the kernels, so an engine without <see cref="Register(Interp)"/> keeps its own builtins and gives the
+/// same results. Call it after every other registration (it wraps the builtins that are there); the <c>matsharp</c> tool does.
 /// MATLAB defaults chosen here: sum/prod/mean/median propagate NaN; min/max omit it; var/std divide by N-1 (w = 0) or N (w = 1), a lane
 /// of one element gives 0; indices are 1-based.</summary>
 public static class ReductionFunctions
@@ -20,8 +23,11 @@ public static class ReductionFunctions
     /// <summary>Number of calls the kernels answered in <paramref name="it"/> (the others went to the original builtin). For tests and diagnostics.</summary>
     public static long KernelCalls(Interp it) => counters.TryGetValue(it, out var c) ? Interlocked.Read(ref c.Calls) : 0;
 
+    public static void Register(MatEngine engine) => Register(engine.Interp);
+
     public static void Register(Interp it)
     {
+        StatisticsFunctions.Register(it);
         var counter = counters.GetValue(it, _ => new Counter());
         Wrap(it, counter, "sum", (a, _) => Unary(a, (x, l, d) => Reductions.Sum<double>(x, l, d)));
         Wrap(it, counter, "prod", (a, _) => Unary(a, (x, l, d) => Reductions.Product<double>(x, l, d)));

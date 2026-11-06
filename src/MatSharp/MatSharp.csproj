@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,7 +11,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>matsharp</ToolCommandName>
     <PackageId>MatSharp</PackageId>
-    <Version>0.1.1-net11-preview.5</Version>
+    <Version>0.1.1-net11-preview.6</Version>
     <Authors>Marco Parenzan</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>MatSharp: a MATLAB/Octave interpreter written in C#, as a command-line tool.</Description>
@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
     <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
+    <ProjectReference Include="..\MatSharpLib.Kernels\MatSharpLib.Kernels.csproj" />
     <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
   </ItemGroup>
 </Project>

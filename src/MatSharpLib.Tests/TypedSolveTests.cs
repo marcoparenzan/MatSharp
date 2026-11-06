@@ -1,7 +1,7 @@
 using System.Numerics;
 using MatSharpLib;
 using MatSharpLib.Runtime;
-using MatSharpLib.NDSharpBridge;
+using MatSharpLib.Mathema;
 public class TypedSolveTests
 {
     [Fact] public void SixFormatsSolveColumnMajorMultipleRhsAndTallSystems()
@@ -22,7 +22,7 @@ public class TypedSolveTests
     }
     [Fact] public void InterpreterPreservesDecimal128IncrementInBackslash()
     {
-        var engine=new MatEngine();NDSharpFunctions.Register(engine);
+        var engine=new MatEngine();
         engine.Run("a=[decimal128(1) decimal128(0);decimal128(0) decimal128(1)]; b=[decimal128('1.0000000000000000000000001');decimal128(2)]; x=a\\b;");
         var x=Assert.IsType<GenericScalar<Decimal128>>(engine.Eval("x(1)-decimal128(1)"));
         Assert.Equal(Decimal128.Parse("1e-25"),x.Value);

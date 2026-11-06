@@ -18,6 +18,7 @@ public static class BuiltinRegistry
         Builtins.CellStructFns.Register(r);
         Builtins.SystemFns.Register(r);
         Builtins.OctaveFns.Register(r);
+        MatSharpLib.Mathema.MathemaFunctions.Register(it);
     }
 }
 

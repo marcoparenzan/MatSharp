@@ -2,9 +2,11 @@
 #:property TieredCompilation=false
 #:property ConcurrentGarbageCollection=false
 #:project ../src/MatSharpLib/MatSharpLib.csproj
+#:project ../src/MatSharpLib.Kernels/MatSharpLib.Kernels.csproj
 // Runs the tests that GNU Octave embeds in its own source (%!assert, %!test, %!error, ...) against MatSharp.
 //
-//   dotnet run --file ops/OctaveSuite.cs [-- [--function name] [--timeout seconds] [--keep-details]]
+//   dotnet run --file ops/OctaveSuite.cs [-- [--function name] [--timeout seconds] [--keep-details] [--kernels]]
+//   --kernels registers the optional MatSharpLib.Kernels package in every engine (quantile, prctile) and writes docs/octave-suite-kernels.md instead.
 //
 // The Octave tests are GPL-3 and MatSharp is MIT: this program never copies them into the repository. It downloads the Octave source
 // tarball into D:\Dev\BuildArtifacts\MatSharp\octave (once), reads the test blocks in memory, runs them, and writes
@@ -25,6 +27,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 const string Version = "11.3.0";
 var work = @"D:\Dev\BuildArtifacts\MatSharp\octave";
 var tarball = Path.Combine(work, $"octave-{Version}.tar.gz");
+var withKernels = args.Contains("--kernels");
 var onlyFunction = Arg("--function");
 var showStatus = Arg("--show");   // debugging aid: write the code of the tests with this status to BuildArtifacts (never to the repository)
 var shown = new StringBuilder();
@@ -76,6 +79,7 @@ bool Implemented(string function)
     try
     {
         var e = new MatEngine(TextWriter.Null, TextWriter.Null);
+        if (withKernels) MatSharpLib.Kernels.ReductionFunctions.Register(e);
         e.Run($"__x__ = exist('{function}');");
         return ((Mat)e.GetVariable("__x__")!).Re[0] != 0;
     }
@@ -115,7 +119,7 @@ foreach (var (function, blocks) in byFunction)
     {
         index++;
         var prelude = preludeFor[b];
-        var (status, message) = Run(prelude, b, timeoutSeconds);
+        var (status, message) = Run(prelude, b, timeoutSeconds, withKernels);
         switch (status)
         {
             case "pass": pass++; break;
@@ -157,7 +161,7 @@ foreach (var r in ran.OrderByDescending(r => r.Tests - r.Pass).ThenBy(r => r.Fun
 sb.Append("\n## Octave functions with tests that MatSharp does not implement\n\n");
 sb.Append(string.Join(", ", rows.Where(r => !r.Implemented).Select(r => $"`{r.Function}`")) + "\n");
 var summaryPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "docs", "octave-suite.md"));
-summaryPath = onlyFunction is null ? Path.GetFullPath(@"D:\Dev\Science\MatSharp\docs\octave-suite.md") : Path.Combine(work, "octave-suite-partial.md");
+summaryPath = onlyFunction is null ? Path.GetFullPath(withKernels ? @"D:\Dev\Science\MatSharp\docs\octave-suite-kernels.md" : @"D:\Dev\Science\MatSharp\docs\octave-suite.md") : Path.Combine(work, "octave-suite-partial.md");
 Directory.CreateDirectory(Path.GetDirectoryName(summaryPath)!);
 File.WriteAllText(summaryPath, sb.ToString());
 LogRun();
@@ -200,7 +204,7 @@ static IEnumerable<(string Function, Block Block)> ExtractBlocks(string text, st
     }
 }
 
-static (string Status, string Message) Run(string prelude, Block b, int timeoutSeconds)
+static (string Status, string Message) Run(string prelude, Block b, int timeoutSeconds, bool withKernels)
 {
     if (b.Kind is "testif" or "xtest" or "demo" or "warning" or "endfunction") return ("skipped", b.Kind);
     string code;
@@ -222,7 +226,7 @@ static (string Status, string Message) Run(string prelude, Block b, int timeoutS
     Exception? thrown = null; bool done = false;
     var worker = new Thread(() =>
     {
-        try { var e = new MatEngine(TextWriter.Null, TextWriter.Null); e.Run(prelude + code); }
+        try { var e = new MatEngine(TextWriter.Null, TextWriter.Null); if (withKernels) MatSharpLib.Kernels.ReductionFunctions.Register(e); e.Run(prelude + code); }
         catch (Exception ex) { thrown = ex; }
         done = true;
     }, 64 * 1024 * 1024) { IsBackground = true };

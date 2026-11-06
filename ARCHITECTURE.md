@@ -4,8 +4,8 @@ Design decisions, with the *why*, so they can be revisited when the library is w
 
 ## Typed view adapter (common-core step 0, partial)
 
-`MatArrayViews` lives in the optional NDSharp bridge, not the dependency-free
-interpreter core. Export snapshots metadata and shares real dense class-double
+`MatArrayViews` lives in the optional NDSharp bridge, not in the interpreter core
+(`MatSharpLib`, which references only `MathemaSharp.Core` and `MathemaSharp.LinearAlgebra`). Export snapshots metadata and shares real dense class-double
 storage. Complex, class-tagged and sparse-flagged matrices are rejected. Import
 requires whole-buffer column-major storage and zero offset; singleton strides are
 irrelevant, while arbitrary slices/broadcast/reversal are rejected rather than copied.
@@ -170,7 +170,8 @@ from being an lvalue/cs-list, and let `func2str` print the original grouping. St
 printf, integer classes, complex numbers, errors, display) and the **Navier-Stokes benchmark** (see README). Each test states
 its expected value from MATLAB semantics, not from the implementation's output.
 
-**The Octave suite.** `ops/OctaveSuite.cs` runs the tests that GNU Octave 11.3.0 embeds in its own source (`%!assert`, `%!test`, `%!error`, with `%!shared` and `%!function`) against MatSharp, for the functions MatSharp implements. The tests are GPL-3: the program downloads the source tarball into `BuildArtifacts` (once), runs the blocks in memory with a timeout per test, and commits only the counts per function (`docs/octave-suite.md`); the per-test status and engine messages go to `BuildArtifactsMatSharpoctaveesults.csv`. Run it with `dotnet run --file ops/OctaveSuite.cs` (about 10 s once the tarball is there). Since 2026-10-30 `Builtins/OctaveFns.cs` holds the additions this suite showed to be missing (extra outputs, helpers, the dense sparse emulation, reduction options), and `assert (observed, expected [, tol])` follows Octave (NaN equals NaN, size and class checks). `ops/OctaveDiff.cs` is the second harness: it runs `ops/octave-diff-cases.txt` (525 expressions of our own) in MatSharp and in a real GNU Octave (found through `--octave`, `OCTAVE_CLI`, the PATH or the per-user install folder), compares `class | size | mat2str` and writes `docs/octave-diff.md`. Both harnesses append a line to the test-run log in `BuildArtifactslogs`. The Octave suite is a conformance indicator, not a gate: Octave is not MATLAB, and many Octave tests use `classdef`, sparse matrices, graphics or Octave's own error-message texts.
+**The Octave suite.** `ops/OctaveSuite.cs` runs the tests that GNU Octave 11.3.0 embeds in its own source (`%!assert`, `%!test`, `%!error`, with `%!shared` and `%!function`) against MatSharp, for the functions MatSharp implements. The tests are GPL-3: the program downloads the source tarball into `BuildArtifacts` (once), runs the blocks in memory with a timeout per test, and commits only the counts per function (`docs/octave-suite.md`); the per-test status and engine messages go to `BuildArtifactsMatSharpoctave
+esults.csv`. Run it with `dotnet run --file ops/OctaveSuite.cs` (about 10 s once the tarball is there). Since 2026-10-30 `Builtins/OctaveFns.cs` holds the additions this suite showed to be missing (extra outputs, helpers, the dense sparse emulation, reduction options), and `assert (observed, expected [, tol])` follows Octave (NaN equals NaN, size and class checks). `ops/OctaveDiff.cs` is the second harness: it runs `ops/octave-diff-cases.txt` (525 expressions of our own) in MatSharp and in a real GNU Octave (found through `--octave`, `OCTAVE_CLI`, the PATH or the per-user install folder), compares `class | size | mat2str` and writes `docs/octave-diff.md`. Both harnesses append a line to the test-run log in `BuildArtifactslogs`. The Octave suite is a conformance indicator, not a gate: Octave is not MATLAB, and many Octave tests use `classdef`, sparse matrices, graphics or Octave's own error-message texts.
 
 ## 10. Known deviations from MATLAB
 

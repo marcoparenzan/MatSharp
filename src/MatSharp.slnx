@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="MatSharpLib/MatSharpLib.csproj" />
   <Project Path="MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj" />
+  <Project Path="MatSharpLib.Kernels/MatSharpLib.Kernels.csproj" />
   <Project Path="MatSharpLib.Plot/MatSharpLib.Plot.csproj" />
   <Project Path="MatSharpLib.Tests/MatSharpLib.Tests.csproj" />
   <Project Path="MatSharp/MatSharp.csproj" />

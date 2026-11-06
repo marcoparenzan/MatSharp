@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>MatSharp.Kernels</PackageId>
+    <Version>0.1.1-net11-preview.1</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Description>Optional package: routes MatSharp's plain real-double reductions and scans to the MathemaSharp lane kernels. MatSharp works the same without it.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
+    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Kernels/MathemaSharp.Kernels.csproj" />
+  </ItemGroup>
+</Project>

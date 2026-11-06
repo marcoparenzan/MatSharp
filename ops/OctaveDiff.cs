@@ -3,6 +3,7 @@
 #:property ConcurrentGarbageCollection=false
 #:project ../src/MatSharpLib/MatSharpLib.csproj
 #:project ../src/MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj
+#:project ../src/MatSharpLib.Kernels/MatSharpLib.Kernels.csproj
 // Differential test: the same expressions run in MatSharp and in a real GNU Octave, results compared.
 //
 //   dotnet run --file ops/OctaveDiff.cs [-- --octave <path to octave-cli.exe>] [--show]
@@ -80,6 +81,7 @@ for (int k = 0; k < expressions.Count; k++)
             var sw = new StringWriter();
             var e = new MatEngine(sw, sw);
             MatSharpLib.NDSharpBridge.NDSharpFunctions.Register(e);   // the bridge, as in the matsharp tool: general eig, roots, FFT
+            MatSharpLib.Kernels.ReductionFunctions.Register(e);       // the optional kernels package, registered last (quantile, prctile)
             e.Run("try\n  eval(['r = ' " + Q(expressions[k]) + " ';']);\n  if ischar(r), m = ['\"' r(:)' '\"']; elseif ndims(r) > 2, m = mat2str(r(:)', 15); else, m = mat2str(r, 15); end\n  s = [class(r) '|' mat2str(size(r)) '|' m];\ncatch\n  s = 'ERROR';\nend\n");
             result = ((MatSharpLib.Runtime.Mat)e.GetVariable("s")!).AsString();
         }

@@ -2,7 +2,7 @@ using MathemaSharp.LinearAlgebra;
 using MatSharpLib.Runtime;
 using MatSharpLib.Interpretation;
 using static MatSharpLib.Interpretation.A;
-namespace MatSharpLib.NDSharpBridge;
+namespace MatSharpLib.Mathema;
 
 /// <summary>Real double adapters to MathemaSharp. Column-major language storage is copied explicitly; no Decimal language support is implied.</summary>
 public static partial class MathemaFunctions

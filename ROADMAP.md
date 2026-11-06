@@ -9,8 +9,9 @@
 arrays, `'all'`, `'omitnan'`/`'native'`, weight vectors, several dimensions, any call with more than one output except `[m, i] = max/min(x)`,
 `diff` past the length of the dimension.
 
-* **`MatSharpLib` itself is unchanged and stays dependency-free**, so the plain `MatEngine` (and the Octave suite harness) keep the original builtins; the kernels are active where the bridge is registered. COMMON-CORE asks for "both adapters switched": this is the part that can be done without a dependency (AGENT-RULES 3.3).
-* Bridge version 0.1.1-net11-preview.5 (project reference to the Kernels source; no package produced).
+* **Dependency split (2026-11-06, decision M-14).** `MatSharpLib` references `MathemaSharp.Core` and `MathemaSharp.LinearAlgebra` and nothing else; the typed `\` solver and `mathema_solve` moved from the NDSharp bridge into the default engine. The kernels moved out of the bridge into the optional project `MatSharpLib.Kernels` (`ReductionFunctions.Register(engine)`, called last by the `matsharp` tool); a plain `MatEngine` keeps the original builtins and gives the same results.
+* `MatSharpLib.Kernels` also provides `quantile` and `prctile` (kernels `Statistics.Quantile`; methods 1 to 9; checked against GNU Octave 11.3.0 with `ops/OctaveDiff.cs` and Octave's embedded tests with `ops/OctaveSuite.cs --kernels`, report `docs/octave-suite-kernels.md`). They are undefined in an engine that does not register the package.
+* Versions: `MatSharp.Interpreter` 0.1.1-net11-preview.7, `MatSharp.NDSharp` .6, `MatSharp.Kernels` .1, `MatSharp` .6 (project references; no package produced, nothing published).
 * Tests: Release suite 175 (baseline) → 301 passed. `ReductionBridgeTests` runs 119 expressions in a plain engine and in a bridged one and compares class, size and values (1e-12 relative), checks that plain calls reach the kernels and others do not, and the multi-output forms.
 * `OctaveDiff` (which registers the bridge): 525 cases, 515 same, 10 different, the same ten as before. The Octave embedded tests, run with the bridge registered through a copy of the harness kept outside the repository: see the hand-off report for the block-by-block comparison.
 * Behaviour change: `median([realmax realmax])` was `Inf` (the sum overflowed) and is `realmax`; `median` of values of opposite sign near `realmax` is 0, not `Inf`.

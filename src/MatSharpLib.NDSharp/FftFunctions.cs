@@ -27,8 +27,6 @@ public static class NDSharpFunctions
         r.F("ifftshift", a => Shift(a, inverse: true));
 
         EigFunctions.Register(it);
-        MathemaFunctions.Register(it);
-        ReductionFunctions.Register(it);
     }
 
     static int FirstNonSingleton(Mat m)

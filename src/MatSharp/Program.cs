@@ -1,5 +1,6 @@
 using MatSharpLib;
 using MatSharpLib.Builtins;
+using MatSharpLib.Kernels;
 using MatSharpLib.Lexing;
 using MatSharpLib.NDSharpBridge;
 using MatSharpLib.Plot;
@@ -56,6 +57,7 @@ static class Host
         var engine = new MatEngine();
         NDSharpFunctions.Register(engine);
         var plots = PlotFunctions.Register(engine);
+        ReductionFunctions.Register(engine);   // optional lane kernels, last: they wrap the builtins registered above
         return (engine, plots);
     }
 

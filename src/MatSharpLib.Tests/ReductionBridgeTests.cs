@@ -1,11 +1,12 @@
 using MatSharpLib;
 using MatSharpLib.Runtime;
+using MatSharpLib.Kernels;
 using MatSharpLib.NDSharpBridge;
 
 namespace MatSharpLib.Tests;
 
 /// <summary>The kernel-backed reductions must give what the original builtins give. Each expression runs in a plain engine and in an
-/// engine with the bridge; class, size and values (to 1e-12 relative) must agree, including NaN, Inf and empty results.</summary>
+/// engine with the optional kernels package (MatSharpLib.Kernels); class, size and values (to 1e-12 relative) must agree, including NaN, Inf and empty results.</summary>
 public class ReductionBridgeTests
 {
     const string Setup =
@@ -32,10 +33,10 @@ public class ReductionBridgeTests
         "diff(A)", "diff(A, 1, 2)", "diff(A, 1, 3)", "diff(A, 2)", "diff(A, 2, 3)", "diff(B)", "diff(C)", "diff(C, 3)", "diff(C, 8)", "diff(V)", "diff(S)", "diff(I)", "diff(E)", "diff(A, 3, 1)",
     }.Select(e => new object[] { e });
 
-    static MatEngine Make(bool bridge)
+    static MatEngine Make(bool kernels)
     {
         var e = new MatEngine(new StringWriter(), new StringWriter());
-        if (bridge) NDSharpFunctions.Register(e);
+        if (kernels) ReductionFunctions.Register(e);
         e.Run(Setup);
         return e;
     }
@@ -131,5 +132,28 @@ public class ReductionBridgeTests
             e.Run("r = " + expr + ";");
             Assert.Equal(before, ReductionFunctions.KernelCalls(e.Interp));
         }
+    }
+
+    [Fact]
+    public void TheNDSharpBridgeAloneDoesNotUseTheKernels()
+    {
+        var e = new MatEngine(new StringWriter(), new StringWriter());
+        NDSharpFunctions.Register(e);
+        e.Run(Setup + " r = sum(A); s = cumsum(C);");
+        Assert.Equal(0, ReductionFunctions.KernelCalls(e.Interp));
+        Assert.Equal(((Mat)Make(false).Eval("sum(A)")).Re, ((Mat)e.Eval("r")).Re);
+    }
+
+    [Fact]
+    public void KernelsRegisteredAfterTheBridgeStillAnswer()
+    {
+        var e = new MatEngine(new StringWriter(), new StringWriter());
+        NDSharpFunctions.Register(e);
+        ReductionFunctions.Register(e);
+        e.Run(Setup);
+        long before = ReductionFunctions.KernelCalls(e.Interp);
+        e.Run("r = sum(A); f = abs(fft([1 0 0 0]));");
+        Assert.Equal(before + 1, ReductionFunctions.KernelCalls(e.Interp));
+        Assert.Equal(new double[] { 1, 1, 1, 1 }, ((Mat)e.Eval("f")).Re);
     }
 }

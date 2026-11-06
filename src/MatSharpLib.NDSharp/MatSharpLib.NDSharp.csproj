@@ -5,15 +5,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>MatSharp.NDSharp</PackageId>
-    <Version>0.1.1-net11-preview.5</Version>
+    <Version>0.1.1-net11-preview.6</Version>
     <Authors>Marco Parenzan</Authors>
-    <Description>Bridge between MatSharp (MATLAB interpreter) and NDSharp: FFT family, Mat/NDArray conversion and the MathemaSharp lane kernels for reductions and scans.</Description>
+    <Description>Bridge between MatSharp (MATLAB interpreter) and NDSharp: FFT family, eig and Mat/NDArray conversion. The lane kernels are in the separate MatSharp.Kernels package.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
     <ProjectReference Include="../../../NDSharp/src/NDSharp/NDSharp.csproj" />
-    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.LinearAlgebra/MathemaSharp.LinearAlgebra.csproj" />
-    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Kernels/MathemaSharp.Kernels.csproj" />
   </ItemGroup>
 </Project>

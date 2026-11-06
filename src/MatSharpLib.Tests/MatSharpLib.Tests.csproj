@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
     <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
+    <ProjectReference Include="..\MatSharpLib.Kernels\MatSharpLib.Kernels.csproj" />
     <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
   </ItemGroup>
 

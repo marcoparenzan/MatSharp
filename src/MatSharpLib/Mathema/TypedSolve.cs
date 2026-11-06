@@ -1,7 +1,7 @@
 using System.Numerics;
 using MathemaSharp.LinearAlgebra;
 using MatSharpLib.Runtime;
-namespace MatSharpLib.NDSharpBridge;
+namespace MatSharpLib.Mathema;
 public static partial class MathemaFunctions
 {
     public static void EnableTypedSolver<T>() where T:IFloatingPointIeee754<T>

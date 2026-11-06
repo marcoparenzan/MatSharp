@@ -1,9 +1,9 @@
 using MatSharpLib;
 using MatSharpLib.Runtime;
-using MatSharpLib.NDSharpBridge;
 public class MathemaBridgeTests
 {
-    private static MatEngine Engine(){var engine=new MatEngine();NDSharpFunctions.Register(engine);return engine;}
+    // MatSharpLib references MathemaSharp.LinearAlgebra: the solver is in the default engine, no bridge needed.
+    private static MatEngine Engine()=>new MatEngine();
     [Fact] public void InterpreterCallsSharedSolver()
     {
         var engine=Engine();var x=Assert.IsType<Mat>(engine.Eval("mathema_solve([2 1; 1 3],[4;7])"));
