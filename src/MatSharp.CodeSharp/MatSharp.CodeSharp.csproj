@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>MatSharp.CodeSharp</PackageId>
+    <Version>0.1.0-net11-preview.1</Version>
+    <Authors>Marco Parenzan</Authors>
+    <Copyright>Copyright (c) 2026 Marco Parenzan</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>MatSharp adapter for the CodeSharp language contract (ILanguage / ILanguageSession).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MatSharpLib/MatSharpLib.csproj" />
+    <PackageReference Include="CodeSharp" Version="0.1.0-net11-preview.1" />
+  </ItemGroup>
+</Project>

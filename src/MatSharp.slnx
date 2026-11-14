@@ -6,6 +6,7 @@
   <Project Path="MatSharpLib.Tests/MatSharpLib.Tests.csproj" />
   <Project Path="MatSharp/MatSharp.csproj" />
   <Project Path="MatSharp.JupyterSharp.Kernel/MatSharp.JupyterSharp.Kernel.csproj" />
+  <Project Path="MatSharp.CodeSharp/MatSharp.CodeSharp.csproj" />
   <Project Path="MatSharp.JupyterSharp.Kernel.Tests/MatSharp.JupyterSharp.Kernel.Tests.csproj" />
 </Solution>
 

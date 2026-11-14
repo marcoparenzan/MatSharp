@@ -26,6 +26,7 @@
     <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
     <ProjectReference Include="..\MatSharpLib.Kernels\MatSharpLib.Kernels.csproj" />
     <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
+    <ProjectReference Include="..\MatSharp.CodeSharp\MatSharp.CodeSharp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +34,8 @@
   </ItemGroup>
 
 </Project>
+
+
 
 
 

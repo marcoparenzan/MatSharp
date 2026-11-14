@@ -195,3 +195,8 @@ A must be 2D, b a column, inputs real. The copy explicitly preserves the column-
 `mathema_rcond` requires b because it uses the complete diagnostics; it is not a universal substitute for MATLAB's rcond function.
 Last verification: Release build without warnings/errors and 121 tests passed, including 3 new tests.
 Open: generic numeric storage and operators in the language, Decimal, CLR binding, PlotSharp adapter, notebook kernel and NuGet consumption of the bridge.
+
+## CodeSharp adapter
+
+`MatSharp.CodeSharp` implements the CodeSharp contract (`MatSharpLanguage` : `ILanguage`, id `matsharp`, extension `.m`). The interpreter does not depend on CodeSharp; only this adapter does. Cancellation and input redirection are not claimed (the engine cannot interrupt a script); values are MValue. Tests: `CodeSharpAdapterTests`.
+
