@@ -11,8 +11,8 @@ requires whole-buffer column-major storage and zero offset; singleton strides ar
 irrelevant, while arbitrary slices/broadcast/reversal are rejected rather than copied.
 Rank-zero imports become 1x1; rank-one imports explicitly become row vectors.
 Shared writes bypass interpreter copy-on-write and need external synchronization.
-The source ProjectReference replaces the old NDSharp package pin because ArrayView
-has not been packed. Deployment must provide the new NDSharp DLL; no release produced.
+The typed array is `MathemaSharp.Arrays.NDArray<double>`, the same one NDSharp exposes through `AsTyped`. The source ProjectReference stands
+until the packages that contain it are packed; no release produced.
 
 ## Per-engine command-window format
 

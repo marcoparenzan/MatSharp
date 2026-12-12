@@ -57,8 +57,8 @@ Without the extension, run a file from a terminal with `matsharp run file.m`.
 ## Typed views from a source checkout
 
 Reference `src/MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj` and keep the sibling
-NDSharp checkout available. The source bridge requires its new ArrayView API;
-installed preview packages do not provide this adapter yet.
+NDSharp and MathemaSharp checkouts available. `ToView` returns the `NDArray<double>` of `MathemaSharp.Arrays`
+(it was `NDSharp.ArrayView<double>` until 2026-12-12); installed preview packages do not provide this adapter yet.
 
 ```csharp
 using MatSharpLib.NDSharpBridge;

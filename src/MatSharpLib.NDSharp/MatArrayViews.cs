@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Marco Parenzan
 // Licensed under the MIT License. See the LICENSE file in the project root.
+using MathemaSharp.Arrays;
 using MatSharpLib.Runtime;
-using NDSharp;
 
 namespace MatSharpLib.NDSharpBridge;
 
@@ -12,20 +12,20 @@ public static class MatArrayViews
 {
     /// <summary>Exports a real dense double Mat as a column-major view with snapshot metadata.
     /// Complex, sparse-flagged and non-double matrices are rejected to avoid losing semantics.</summary>
-    public static ArrayView<double> ToView(Mat matrix)
+    public static NDArray<double> ToView(Mat matrix)
     {
         ArgumentNullException.ThrowIfNull(matrix);
         if (matrix.Class != MClass.Double || matrix.Im != null || matrix.Sparse)
             throw new ArgumentException("Only real dense class-double Mat storage is supported.", nameof(matrix));
         var strides = ColumnStrides(matrix.Dims);
-        return new(matrix.Re, matrix.Dims, strides);
+        return new NDArray<double>(matrix.Re, matrix.Dims, strides);
     }
 
     /// <summary>Imports a whole-buffer column-major view as a real dense double Mat without copying.
     /// Offset must be zero, logical size must equal buffer length, and nonsingleton strides must
     /// be column-major. Arbitrary slices, broadcasts and reversals require the existing copying bridge.
     /// Rank zero becomes 1x1; rank one is explicitly imported as a row vector.</summary>
-    public static Mat FromView(ArrayView<double> view)
+    public static Mat FromView(NDArray<double> view)
     {
         ArgumentNullException.ThrowIfNull(view);
         if (view.Offset != 0 || view.Size != view.Buffer.Length)

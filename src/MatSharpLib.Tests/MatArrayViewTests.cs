@@ -1,3 +1,4 @@
+using MathemaSharp.Arrays;
 // Copyright (c) 2026 Marco Parenzan
 // Licensed under the MIT License. See the LICENSE file in the project root.
 using MatSharpLib.NDSharpBridge;
@@ -30,8 +31,8 @@ public class MatArrayViewTests
         var mat = Mat.Matrix(2, 3, [0, 1, 2, 3, 4, 5]);
         var view = MatArrayViews.ToView(mat);
         mat.Dims[0] = 99;
-        var nd = NDArray.FromArrayView(view, DType.Float64);
-        var restored = MatArrayViews.FromView(nd.AsArrayView<double>());
+        var nd = NDArray.FromTyped(view, DType.Float64);
+        var restored = MatArrayViews.FromView(nd.AsTyped<double>());
         Assert.Equal(new[] { 2, 3 }, restored.Dims);
         Assert.Same(mat.Re, restored.Re);
         restored.Dims[0] = 77;
@@ -41,8 +42,8 @@ public class MatArrayViewTests
     [Fact]
     public void ScalarsVectorsEmptyAndNdMatricesHaveDefinedShapes()
     {
-        Assert.Equal(new[] { 1, 1 }, MatArrayViews.FromView(new ArrayView<double>([3], [], [])).Dims);
-        Assert.Equal(new[] { 1, 3 }, MatArrayViews.FromView(new ArrayView<double>([1, 2, 3], [3], [1])).Dims);
+        Assert.Equal(new[] { 1, 1 }, MatArrayViews.FromView(new NDArray<double>([3], [], [])).Dims);
+        Assert.Equal(new[] { 1, 3 }, MatArrayViews.FromView(new NDArray<double>([1, 2, 3], [3], [1])).Dims);
         Assert.Empty(MatArrayViews.FromView(MatArrayViews.ToView(Mat.Empty())).Re);
         var mat = new Mat([2, 1, 3], [0, 1, 2, 3, 4, 5]);
         Assert.Equal(mat.Dims, MatArrayViews.FromView(MatArrayViews.ToView(mat)).Dims);
@@ -61,9 +62,9 @@ public class MatArrayViewTests
     [Fact]
     public void UnsupportedLayoutsNeverSilentlyCopy()
     {
-        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new ArrayView<double>([0, 1, 2, 3], [2, 2], [2, 1])));
-        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new ArrayView<double>([0, 1, 2], [2], [1], 1)));
-        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new ArrayView<double>([0, 1], [2], [-1], 1)));
-        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new ArrayView<double>([0, 1], [2], [0])));
+        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new NDArray<double>([0, 1, 2, 3], [2, 2], [2, 1])));
+        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new NDArray<double>([0, 1, 2], [2], [1], 1)));
+        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new NDArray<double>([0, 1], [2], [-1], 1)));
+        Assert.Throws<ArgumentException>(() => MatArrayViews.FromView(new NDArray<double>([0, 1], [2], [0])));
     }
 }
