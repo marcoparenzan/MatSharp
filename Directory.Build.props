@@ -5,4 +5,9 @@
     <ArtifactsPath>D:\Dev\BuildArtifacts\MatSharp</ArtifactsPath>
     <PackageOutputPath>D:\Dev\NuGetLocalFeed</PackageOutputPath>
   </PropertyGroup>
+  <PropertyGroup Label="ReferencedProjectsOutsideTheSolution">
+    <!-- A project that the solution does not list (the MathemaSharp libraries) is built in the same configuration
+         as the project that references it, not in its default, Debug. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
 </Project>
