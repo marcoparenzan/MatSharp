@@ -1,3 +1,4 @@
+using MathemaSharp.Arrays;
 using MathemaSharp.LinearAlgebra;
 using MatSharpLib.Runtime;
 using MatSharpLib.Interpretation;
@@ -14,8 +15,7 @@ public static partial class MathemaFunctions
         if(matrix.Im is not null || rhs.Im is not null)
             throw new MatException("MathemaSharp:solve:complex","This adapter supports real inputs only.");
         int rows=matrix.Dims[0],columns=matrix.Dims[1];
-        var dense=new double[rows,columns];
-        for(int i=0;i<rows;i++)for(int j=0;j<columns;j++)dense[i,j]=matrix.Re[j*rows+i];
+        var dense=new NDArray<double>(matrix.Re,[rows,columns],[1,rows]);   // MATLAB storage is by columns: a view, no copy
         try { return LinearSystemDiagnostics.Solve<double>(dense,rhs.Re); }
         catch(Exception e) when(e is ArgumentException or ArithmeticException or InvalidOperationException)
         { throw new MatException("MathemaSharp:solve:invalid",e.Message); }

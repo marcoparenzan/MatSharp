@@ -1,3 +1,4 @@
+using MathemaSharp.Arrays;
 using System.Numerics;
 using MathemaSharp.LinearAlgebra;
 using MatSharpLib.Runtime;
@@ -13,8 +14,7 @@ public static partial class MathemaFunctions
         if(matrix.Rows<matrix.Cols)
             throw new MatException("MathemaSharp:typed:underdetermined","Underdetermined typed systems need a minimum-norm solver, which is not implemented.");
         var source=matrix.ToArray(); var values=rhs.ToArray();
-        var dense=new T[matrix.Rows,matrix.Cols];
-        for(int j=0;j<matrix.Cols;j++)for(int i=0;i<matrix.Rows;i++)dense[i,j]=source[j*matrix.Rows+i];
+        var dense=new NDArray<T>(source,[matrix.Rows,matrix.Cols],[1,matrix.Rows]);   // MATLAB storage is by columns: a view
         var result=new T[checked(matrix.Cols*rhs.Cols)];
         try
         {
