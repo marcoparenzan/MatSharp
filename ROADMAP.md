@@ -1,13 +1,8 @@
 # MatSharp roadmap
 
-## Language common core — step 2: reductions and scans on the shared kernels (2026-11-02)
+## Language common core — step 2: reductions and scans on the shared kernels (2026-11-02, superseded)
 
-`MatSharpLib.NDSharp/ReductionFunctions.cs` (registered by `NDSharpFunctions.Register`, so by the `matsharp` tool) routes plain calls of
-`sum prod mean median range var std max min cumsum cumprod cummax cummin diff` on non-empty real double arrays to `MathemaSharp.Kernels`
-(MATLAB defaults: sum/prod/mean/median propagate NaN, min/max/cummax/cummin omit it, var/std divide by N−1 or N with `w`, a single element gives 0,
-1-based indices). Everything else goes to the builtin that was registered before, unchanged: integer, single, logical, char and complex inputs, empty
-arrays, `'all'`, `'omitnan'`/`'native'`, weight vectors, several dimensions, any call with more than one output except `[m, i] = max/min(x)`,
-`diff` past the length of the dimension.
+The first version routed the simple calls from a bridge project; the history is below.
 
 * **Reductions on the shared kernels (2026-12-13, M-16).** The split below is reversed: the kernels are part of `MatSharpLib` and there is one implementation of each reduction.
 * **Dependency split (2026-11-06, decision M-14).** `MatSharpLib` references `MathemaSharp.Core` and `MathemaSharp.LinearAlgebra` and nothing else; the typed `\` solver and `mathema_solve` moved from the NDSharp bridge into the default engine. The kernels moved out of the bridge into the optional project `MatSharpLib.Kernels` (`ReductionFunctions.Register(engine)`, called last by the `matsharp` tool); a plain `MatEngine` keeps the original builtins and gives the same results.

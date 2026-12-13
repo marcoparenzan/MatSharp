@@ -76,8 +76,9 @@ lose exactness above 2^53 (documented limitation); `single` is emulated by round
 **Decision — own column-major storage instead of NDSharp's `NDArray`.** NDSharp is row-major with strided views; MATLAB's
 linear indexing, `reshape`, `A(:)` and `end` all depend on column-major order. Wrapping NDSharp would mean paying a
 re-layout on every operation or giving up views. NDSharp is used where it is the better implementation (FFT, linalg,
-plotting, frames, wavelets) through **bridge projects** that convert at the boundary — the same shape as
-`Numbers.NDSharp` in the Numbers repo. `MatSharpLib` itself has **zero dependencies**.
+plotting, frames, wavelets) through **bridge projects** that convert at the boundary. `MatSharpLib` itself references only
+MathemaSharp (`Core`, `Arrays`, `Kernels`, `LinearAlgebra`; BCL only): reductions, scans, linear algebra and broadcasting are
+written there once. Column-major data is an ordinary layout for them: shapes reversed, MATLAB's broadcasting is NumPy's.
 
 **Decision — char is a number class.** `'abc'` is a 1×3 `Mat` of class `Char` with code points in `Re`; double-quoted strings
 are the same with a `DoubleQuoted` flag (Octave-style). No separate `string` class in v1.
@@ -140,7 +141,7 @@ from being an lvalue/cs-list, and let `func2str` print the original grouping. St
 
 ## 7b. Bridges: NDSharp and graphics
 
-`MatSharpLib` has no dependencies; NDSharp-backed features live in separate projects that register functions into an `Interp`.
+`MatSharpLib` does not depend on NDSharp; NDSharp-backed features live in separate projects that register functions into an `Interp`.
 
 * **`MatSharpLib.NDSharp`** (`Bridge.ToNd` / `FromNd`): a real `Mat` becomes an `NDArray` **without copying** — NDSharp supports explicit
   strides, so the column-major buffer is wrapped as a strided view (read-only use). Complex data is copied into a `Complex[]`. Results
