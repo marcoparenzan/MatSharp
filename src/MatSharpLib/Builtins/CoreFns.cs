@@ -1,3 +1,4 @@
+using System.Numerics;
 using MatSharpLib.Interpretation;
 using MatSharpLib.Runtime;
 using static MatSharpLib.Interpretation.A;
@@ -14,9 +15,16 @@ public static class CoreFns
         r.F("e", a => Filled(a, Math.E, "e"));
         r.F(new[] { "Inf", "inf" }, a => Filled(a, double.PositiveInfinity, "Inf"));
         r.F(new[] { "NaN", "nan", "NA" }, a => Filled(a, double.NaN, "NaN"));
-        r.F("eps", a => a.Length == 1 && a[0] is Mat { IsChar: false } m
-            ? Map(m, x => { x = Math.Abs(x); return double.IsFinite(x) ? (x == 0 ? double.Epsilon : Math.BitIncrement(x) - x) : double.NaN; })
-            : Num(2.220446049250313e-16));
+        // eps(x) is the distance to the next number in the precision of x; eps("single") and eps(2, 3, "single") that of 1 in the class named
+        r.F("eps", a =>
+        {
+            if (a.Length == 1 && a[0] is Mat { IsChar: false } m)
+                return Map(m, m.Class == MClass.Single ? x => Spacing((float)x) : x => Spacing(x));
+            bool single = a.Length > 0 && a[^1] is Mat { IsChar: true } name && name.AsString() == "single";
+            var filled = Filled(a, single ? Spacing(1f) : Spacing(1.0), "eps");
+            if (single) filled.Class = MClass.Single;
+            return filled;
+        });
         r.F(new[] { "i", "j", "I", "J" }, _ => Mat.Cplx(0, 1));
         r.F("true", a => { var m = Filled(a, 1, "true"); m.Class = MClass.Logical; return m; });
         r.F("false", a => { var m = Filled(a, 0, "false"); m.Class = MClass.Logical; return m; });
@@ -278,6 +286,12 @@ public static class CoreFns
         }
         return new Mat(MClass.Logical, m.Dims, res);
     }
+    static double Spacing<T>(T x) where T : IFloatingPointIeee754<T>
+    {
+        x = T.Abs(x);
+        return !T.IsFinite(x) ? double.NaN : double.CreateTruncating(x == T.Zero ? T.Epsilon : T.BitIncrement(x) - x);
+    }
+
     static Mat Filled(MValue[] a, double v, string fn)
     {
         var d = DimsFrom(a.Where(x => !(x is Mat { IsChar: true })).ToArray(), 0, fn);

@@ -104,27 +104,11 @@ public static class LinAlgFns
         {
             var m = M(a[0], "qr");
             int rows = m.Dims[0], cols = m.Dims[1];
-            var (qr, tau) = LinAlg.HouseholderQr(m.Re, rows, cols);
-            var R = new double[rows * cols];
-            for (int j = 0; j < cols; j++) for (int i = 0; i <= Math.Min(j, rows - 1); i++) R[j * rows + i] = qr[j * rows + i];
-            if (nout <= 1) return One(new Mat(new[] { rows, cols }, R));
-            // Q = H0 H1 ... applied to the identity
-            var Q = new double[rows * rows];
-            for (int c = 0; c < rows; c++)
-            {
-                var y = new double[rows]; y[c] = 1;
-                for (int k = Math.Min(rows, cols) - 1; k >= 0; k--)
-                {
-                    if (tau[k] == 0) continue;
-                    double s = y[k];
-                    for (int i = k + 1; i < rows; i++) s += qr[k * rows + i] * y[i];
-                    s *= tau[k];
-                    y[k] -= s;
-                    for (int i = k + 1; i < rows; i++) y[i] -= s * qr[k * rows + i];
-                }
-                Array.Copy(y, 0, Q, c * rows, rows);
-            }
-            return new MValue[] { new Mat(new[] { rows, rows }, Q), new Mat(new[] { rows, cols }, R) };
+            // qr(A, 0) and qr(A, "econ") give the economy form
+            bool economy = a.Length > 1 && (a[1] is Mat { IsChar: true } s ? s.AsString() == "econ" : a[1].Numel == 1 && M(a[1]).Re[0] == 0);
+            var (q, r, qColumns, rRows) = LinAlg.Qr(m.Re, rows, cols, economy && rows > cols, nout > 1);
+            var R = new Mat(new[] { rRows, cols }, r);
+            return q is null ? One(R) : new MValue[] { new Mat(new[] { rows, qColumns }, q), R };
         });
         r.N("chol", (it, a, nout) =>
         {
