@@ -24,13 +24,13 @@
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
     <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
-    <ProjectReference Include="..\MatSharpLib.Kernels\MatSharpLib.Kernels.csproj" />
     <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
     <ProjectReference Include="..\MatSharp.CodeSharp\MatSharp.CodeSharp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\samples\**\*.m" CopyToOutputDirectory="PreserveNewest" LinkBase="samples" />
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
   </ItemGroup>
 
 </Project>

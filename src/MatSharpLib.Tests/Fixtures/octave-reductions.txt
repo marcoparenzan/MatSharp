@@ -1,0 +1,147 @@
+setup	A = reshape([3 -1 4 1 -5 9 2 -6 5 3 5 -8 9 7 -9 3 2 3 8 4 6 2 6 4], [2 3 4]); B = [1 NaN 3; 4 5 NaN; Inf 2 -Inf]; C = [2 4 4 4 5 5 7 9]; E = zeros(0, 3); S = single([1 2 3 4]); I = int8([100 100 100]); Z = [1+2i 3-1i]; L = [true false true]; V = 7; R = [5 5 1 1; 2 8 8 3]; N = [NaN NaN; NaN NaN];
+sum(A)	double	1 3 4 	2 5 4 -4 8 -3 16 -6 5 12 8 10 	
+sum(A, 1)	double	1 3 4 	2 5 4 -4 8 -3 16 -6 5 12 8 10 	
+sum(A, 2)	double	2 1 4 	2 9 12 -11 2 13 20 10 	
+sum(A, 3)	double	2 3 	22 4 6 9 8 8 	
+sum(A, 4)	double	2 3 4 	3 -1 4 1 -5 9 2 -6 5 3 5 -8 9 7 -9 3 2 3 8 4 6 2 6 4 	
+sum(B)	double	1 3 	Inf NaN NaN 	
+sum(B, 2)	double	3 1 	NaN NaN NaN 	
+sum(C)	double	1 1 	40 	
+sum(V)	double	1 1 	7 	
+sum(E)	double	1 3 	0 0 0 	
+sum(S)	single	1 1 	10 	
+sum(I)	double	1 1 	300 	
+sum(Z)	double	1 1 	4 	1 
+sum(L)	double	1 1 	2 	
+sum(A(:))	double	1 1 	57 	
+sum(B, 'omitnan')	double	1 3 	Inf 7 -Inf 	
+sum(A, 'all')	double	1 1 	57 	
+sum([])	double	1 1 	0 	
+prod(A)	double	1 3 4 	-3 4 -45 -12 15 -40 63 -27 6 32 12 24 	
+prod(A, 3)	double	2 3 	432 168 -1080 18 -300 -864 	
+prod(B, 2)	double	3 1 	NaN NaN -Inf 	
+prod(C)	double	1 1 	201600 	
+prod(I)	double	1 1 	1000000 	
+mean(A)	double	1 3 4 	1 2.5 2 -2 4 -1.5 8 -3 2.5 6 4 5 	
+mean(A, 2)	double	2 1 4 	0.66666666666666663 3 4 -3.6666666666666665 0.66666666666666663 4.333333333333333 6.666666666666667 3.3333333333333335 	
+mean(A, 3)	double	2 3 	5.5 1 1.5 2.25 2 2 	
+mean(B)	double	1 3 	Inf NaN NaN 	
+mean(C)	double	1 1 	5 	
+mean(S)	single	1 1 	2.5 	
+mean(I)	double	1 1 	100 	
+mean(E)	double	1 3 	NaN NaN NaN 	
+mean(B, 'omitnan')	double	1 3 	Inf 3.5 -Inf 	
+median([-realmax realmax])	double	1 1 	Inf 	
+median([-Inf Inf])	double	1 1 	NaN 	
+median(A)	double	1 3 4 	1 2.5 2 -2 4 -1.5 8 -3 2.5 6 4 5 	
+median(A, 3)	double	2 3 	5.5 1.5 4.5 2.5 3.5 3.5 	
+median(B)	double	1 3 	4 NaN NaN 	
+median(C)	double	1 1 	4.5 	
+median([4 1 2 3])	double	1 1 	2.5 	
+median(R, 2)	double	2 1 	3 5.5 	
+range(A)	double	1 3 4 	4 3 14 8 2 13 2 12 1 4 4 2 	
+range(B)	double	1 3 	Inf 3 Inf 	
+range(C, 2)	double	1 1 	7 	
+var(A)	double	1 3 4 	8 4.5 98 32 2 84.5 2 72 0.5 8 8 2 	
+var(A, 0, 3)	double	2 3 	12.333333333333334 32.666666666666664 49.666666666666664 0.91666666666666663 24.666666666666668 51.333333333333336 	
+var(A, 1)	double	1 3 4 	4 2.25 49 16 1 42.25 1 36 0.25 4 4 1 	
+var(A, 1, 2)	double	2 1 4 	16.222222222222225 18.666666666666668 2 22.888888888888886 54.888888888888886 3.5555555555555554 0.88888888888888895 0.88888888888888884 	
+var(B)	double	1 3 	NaN NaN NaN 	
+var(C)	double	1 1 	4.5714285714285712 	
+var(V)	double	1 1 	0 	
+var(V, 1)	double	1 1 	0 	
+var(E)	double	1 1 	NaN 	
+var(C, [1 2 3 4 5 6 7 8])	double	1 1 	3.9413580246913589 	
+std(C, [8 7 6 5 4 3 2 1])	double	1 1 	1.5082079956109142 	
+var(A, A.^2)	double	1 3 4 	1.4399999999999999 0.49826989619377166 35.323958704165179 5.7599999999999998 0.77854671280276821 34.137103901022599 0.9394082840236686 12.960000000000004 0.21301775147928995 2.5600000000000001 1.4399999999999999 0.85207100591715978 	
+var(A, A.^2, 3)	double	2 3 	2.8423329594616247 35.294886582083812 51.098702131068741 0.27977315689981097 22.272098765432098 61.388096885813162 	
+var(A, A.^2, [1 3])	double	1 3 	24.776982248520703 47.185861237446971 47.951715976331357 	
+var(A(:), A(:).^2)	double	1 1 	46.90001037848927 	
+diff(C, 7)	double	1 1 	-28 	
+diff(A, 2, 1)	double	0 3 4 	 	
+std(A)	double	1 3 4 	2.8284271247461903 2.1213203435596424 9.8994949366116654 5.6568542494923806 1.4142135623730951 9.1923881554251174 1.4142135623730951 8.4852813742385695 0.70710678118654757 2.8284271247461903 2.8284271247461903 1.4142135623730951 	
+std(A, 1, 3)	double	2 3 	3.0413812651491097 4.9497474683058327 6.103277807866851 0.82915619758884995 4.3011626335213133 6.2048368229954285 	
+std(C)	double	1 1 	2.1380899352993952 	
+std(C, 1)	double	1 1 	2 	
+std(B)	double	1 3 	NaN NaN NaN 	
+std(V)	double	1 1 	0 	
+max(A)	double	1 3 4 	3 4 9 2 5 5 9 3 3 8 6 6 		double	1 3 4 	1 1 2 1 1 1 1 2 2 1 1 1 	
+max(A, [], 2)	double	2 1 4 	4 9 5 3 9 7 8 4 		double	2 1 4 	2 3 2 2 1 1 1 1 	
+max(A, [], 3)	double	2 3 	9 7 6 3 6 9 		double	2 3 	3 3 4 2 4 1 	
+max(B)	double	1 3 	Inf 5 3 		double	1 3 	3 2 1 	
+max(B, [], 2)	double	3 1 	3 5 Inf 		double	3 1 	3 2 1 	
+max(C)	double	1 1 	9 		double	1 1 	8 	
+max(R)	double	1 4 	5 8 8 3 		double	1 4 	1 2 2 2 	
+max(R, [], 2)	double	2 1 	5 8 		double	2 1 	1 2 	
+max(N)	double	1 2 	NaN NaN 		double	1 2 	1 1 	
+max(E)	double	0 3 	 		double	0 3 	 	
+max(S)	single	1 1 	4 		double	1 1 	4 	
+max(Z)	double	1 1 	3 	-1 	double	1 1 	2 	
+max(A, 3)	double	2 3 4 	3 3 4 3 3 9 3 3 5 3 5 3 9 7 3 3 3 3 8 4 6 3 6 4 	
+min(A)	double	1 3 4 	-1 1 -5 -6 3 -8 7 -9 2 4 2 4 		double	1 3 4 	2 2 1 2 2 2 2 1 1 2 2 2 	
+min(A, [], 2)	double	2 1 4 	-5 -1 2 -8 -9 3 6 2 		double	2 1 4 	3 1 1 3 2 2 2 2 	
+min(A, [], 3)	double	2 3 	2 -6 -9 1 -5 -8 		double	2 3 	2 2 3 1 1 2 	
+min(B)	double	1 3 	1 2 -Inf 		double	1 3 	1 3 3 	
+min(B, [], 2)	double	3 1 	1 4 -Inf 		double	3 1 	1 1 3 	
+min(C)	double	1 1 	2 		double	1 1 	1 	
+min(R)	double	1 4 	2 5 1 1 		double	1 4 	2 1 1 1 	
+min(R, [], 2)	double	2 1 	1 2 		double	2 1 	3 1 	
+min(N)	double	1 2 	NaN NaN 		double	1 2 	1 1 	
+min(I)	int8	1 1 	100 		double	1 1 	1 	
+cumsum(A)	double	2 3 4 	3 2 4 5 -5 4 2 -4 5 8 5 -3 9 16 -9 -6 2 5 8 12 6 8 6 10 	
+cumsum(A, 2)	double	2 3 4 	3 -1 7 0 2 9 2 -6 7 -3 12 -11 9 7 0 10 2 13 8 4 14 6 20 10 	
+cumsum(A, 3)	double	2 3 4 	3 -1 4 1 -5 9 5 -7 9 4 0 1 14 0 0 7 2 4 22 4 6 9 8 8 	
+cumsum(B)	double	3 3 	1 5 Inf NaN NaN NaN 3 NaN NaN 	
+cumsum(B, 2)	double	3 3 	1 4 Inf NaN 9 Inf NaN NaN NaN 	
+cumsum(C)	double	1 8 	2 6 10 14 19 24 31 40 	
+cumsum(S)	single	1 4 	1 3 6 10 	
+cumsum(I)	int8	1 3 	100 127 127 	
+cumsum(E)	double	0 3 	 	
+cumprod(A)	double	2 3 4 	3 -3 4 4 -5 -45 2 -12 5 15 5 -40 9 63 -9 -27 2 6 8 32 6 12 6 24 	
+cumprod(A, 3)	double	2 3 4 	3 -1 4 1 -5 9 6 6 20 3 -25 -72 54 42 -180 9 -50 -216 432 168 -1080 18 -300 -864 	
+cumprod(B)	double	3 3 	1 4 Inf NaN NaN NaN 3 NaN NaN 	
+cumprod(C)	double	1 8 	2 8 32 128 640 3200 22400 201600 	
+cummax(A)	double	2 3 4 	3 3 4 4 -5 9 2 2 5 5 5 5 9 9 -9 3 2 3 8 8 6 6 6 6 	
+cummax(A, 2)	double	2 3 4 	3 -1 4 1 4 9 2 -6 5 3 5 3 9 7 9 7 9 7 8 4 8 4 8 4 	
+cummax(B)	double	3 3 	1 4 Inf NaN 5 5 3 3 3 	
+cummax(B, 2)	double	3 3 	1 4 Inf 1 5 Inf 3 5 Inf 	
+cummax(C)	double	1 8 	2 4 4 4 5 5 7 9 	
+cummax(N)	double	2 2 	NaN NaN NaN NaN 	
+cummin(A)	double	2 3 4 	3 -1 4 1 -5 -5 2 -6 5 3 5 -8 9 7 -9 -9 2 2 8 4 6 2 6 4 	
+cummin(A, 3)	double	2 3 4 	3 -1 4 1 -5 9 2 -6 4 1 -5 -8 2 -6 -9 1 -5 -8 2 -6 -9 1 -5 -8 	
+cummin(B)	double	3 3 	1 1 1 NaN 5 2 3 3 -Inf 	
+cummin(C)	double	1 8 	2 2 2 2 2 2 2 2 	
+diff(A)	double	1 3 4 	-4 -3 14 -8 -2 -13 -2 12 1 -4 -4 -2 	
+diff(A, 1, 2)	double	2 2 4 	1 2 -9 8 3 9 0 -11 -18 -4 11 0 -2 -2 0 2 	
+diff(A, 1, 3)	double	2 3 3 	-1 -5 1 2 10 -17 7 13 -14 0 -3 11 -1 -3 15 -1 4 1 	
+diff(A, 2)	double	2 1 4 	-10 6 -3 -20 29 4 2 4 	
+diff(A, 2, 3)	double	2 3 2 	8 18 -15 -2 -13 28 -8 -16 29 -1 7 -10 	
+diff(B)	double	2 3 	3 Inf NaN -3 NaN NaN 	
+diff(C)	double	1 7 	2 0 0 1 0 2 2 	
+diff(C, 3)	double	1 5 	2 1 -2 3 -2 	
+diff(C, 8)	double	1 7 	2 0 0 1 0 2 2 	
+diff(V)	double	0 0 	 	
+diff(S)	single	1 3 	1 1 1 	
+diff(I)	int8	1 2 	0 0 	
+diff(E)	double	0 1 	 	
+diff(A, 3, 1)	double	0 3 4 	 	
+prod(Z)	double	1 1 	5 	5 
+prod(Z, 1)	double	1 2 	1 3 	2 -1 
+var(Z)	double	1 1 	6.5 	
+std(Z)	double	1 1 	2.5495097567963922 	
+cumsum(Z)	double	1 2 	1 4 	2 1 
+cumprod(Z)	double	1 2 	1 5 	2 5 
+diff(Z)	double	1 1 	2 	-3 
+any(Z)	logical	1 1 	1 	
+all(Z)	logical	1 1 	1 	
+sum(I, "native")	int8	1 1 	127 	
+sum(S, "double")	double	1 1 	10 	
+prod(I, "native")	int8	1 1 	127 	
+mean(int8([1 2]))	double	1 1 	1.5 	
+median(int8([3 4]))	int8	1 1 	4 	
+median(int8([3 4]), "double")	double	1 1 	4 	
+range(B, "includenan")	double	1 3 	Inf NaN NaN 	
+mtimes(single([1 2; 3 4]), [5; 6])	single	2 1 	17 39 	
+sum(Z(:))	double	1 1 	4 	1 
+cummax(int8([1 5 3]))	int8	1 3 	1 5 5 	
+diff(single([1 4]))	single	1 1 	3 	

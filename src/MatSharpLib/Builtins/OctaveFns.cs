@@ -1,3 +1,4 @@
+using MathemaSharp.Kernels;
 using System.Text.RegularExpressions;
 using MatSharpLib.Interpretation;
 using MatSharpLib.Runtime;
@@ -107,7 +108,7 @@ public static class OctaveFns
         Wrap(it, "gcd", (old, i, a, n) => n < 2 || a.Length != 2 ? old(i, a, n) : ExtendedGcd(a[0], a[1], n));
 
         // ---- modern reduction options: "omitnan", "all", vector dimensions ----
-        foreach (var name in new[] { "sum", "prod", "mean", "median", "var", "std", "mode" })
+        foreach (var name in new[] { "sum", "prod", "mean", "median", "var", "std", "mode", "range" })
         {
             var fn = name;
             Wrap(it, fn, (old, i, a, n) => Reduction(old, i, a, n, fn));
@@ -428,7 +429,15 @@ public static class OctaveFns
     // ---------------------------------------------------------------- reduction options
     static MValue[] Reduction(BuiltinFn old, Interp it, MValue[] args, int nargout, string name)
     {
-        bool omit = false, all = false;
+        var (previousOutput, previousInclude) = (ReduceFns.OutputType, ReduceFns.IncludeNan);
+        try { return Reduction(old, it, args, nargout, name, ReduceFns.OutputType, ReduceFns.IncludeNan); }
+        finally { (ReduceFns.OutputType, ReduceFns.IncludeNan) = (previousOutput, previousInclude); }
+    }
+
+    static MValue[] Reduction(BuiltinFn old, Interp it, MValue[] args, int nargout, string name, string? outerOutput, bool outerInclude)
+    {
+        bool omit = false, all = false, include = false;
+        string? output = null;
         var rest = new List<MValue>();
         foreach (var v in args)
         {
@@ -437,13 +446,15 @@ public static class OctaveFns
                 switch (s.AsString().ToLowerInvariant())
                 {
                     case "omitnan": omit = true; continue;
-                    case "includenan": continue;
+                    case "includenan": include = true; continue;
                     case "all": all = true; continue;
-                    case "double": case "default": case "native": continue;
+                    case "double": case "default": case "native": output = s.AsString().ToLowerInvariant(); continue;
                 }
             }
             rest.Add(v);
         }
+        // the options hold for this call, and for the reductions it makes on its behalf
+        (ReduceFns.OutputType, ReduceFns.IncludeNan) = (output ?? outerOutput, include || outerInclude);
         int dimPos = name is "var" or "std" ? 2 : 1;
         if (!omit && !all && rest.Count == args.Length && !(rest.Count > dimPos && rest[dimPos].Numel > 1)) return old(it, args, nargout);
         var x = M(rest[0], name);
@@ -464,10 +475,14 @@ public static class OctaveFns
             var others = Enumerable.Range(0, nd).Where(k => !vec.Contains(k)).ToArray();
             var order = vec.Concat(others).Select(k => (double)(k + 1)).ToArray();
             var permuted = (Mat)Call(it, "permute", x, Mat.Row(order));
+            // weights shaped like the data move with it
+            bool shapedWeights = name is "var" or "std" && rest[1] is Mat w && w.Numel == x.Numel && w.Numel > 1;
+            if (shapedWeights) rest[1] = Call(it, "permute", rest[1], Mat.Row(order));
             var merged = new List<double> { vec.Aggregate(1, (acc, k) => acc * size[k]) };
             merged.AddRange(others.Select(k => (double)size[k]));
             if (merged.Count == 1) merged.Add(1);
             rest[0] = Call(it, "reshape", permuted, Mat.Row(merged.ToArray()));
+            if (shapedWeights) rest[1] = Call(it, "reshape", rest[1], Mat.Row(merged.ToArray()));
             rest[dimPos] = Mat.Scalar(1);
             bool prev = ReduceFns.OmitNan; ReduceFns.OmitNan = omit;
             MValue[] reduced;
@@ -534,27 +549,15 @@ public static class OctaveFns
         var m = M(args[0], max ? "cummax" : "cummin");
         int dim = ReduceFns.DimArg(args.ToArray(), 1);
         if (dim < 0) dim = ReduceFns.DefaultDim(m);
-        var ln = ReduceFns.LaneOf(m.Dims, dim);
-        var res = new double[m.Re.Length]; var idx = new double[m.Re.Length];
-        for (int o = 0; o < ln.Outer; o++)
-            for (int i = 0; i < ln.Inner; i++)
-            {
-                int b = o * ln.Len * ln.Inner + i;
-                double s = double.NaN; int si = reverse ? ln.Len - 1 : 0; bool sawNaN = false;
-                for (int step = 0; step < ln.Len; step++)
-                {
-                    int q = reverse ? ln.Len - 1 - step : step;
-                    double v = m.Re[b + q * ln.Inner];
-                    if (includeNaN)
-                    {
-                        if (!sawNaN && double.IsNaN(v)) { sawNaN = true; s = v; si = q; }
-                        else if (!sawNaN && (double.IsNaN(s) || (max ? v > s : v < s))) { s = v; si = q; }
-                    }
-                    else if (double.IsNaN(s) ? !double.IsNaN(v) : (max ? v > s : v < s)) { s = v; si = q; }
-                    res[b + q * ln.Inner] = s;
-                    idx[b + q * ln.Inner] = linear ? b + si * ln.Inner + 1 : si + 1;
-                }
-            }
+        var lane = ReduceFns.LaneOf(m.Dims, dim);
+        var res = new double[m.Re.Length];
+        var at = new int[m.Re.Length];
+        Scans.RunningExtremum<double>(m.Re, lane, res, at, max, reverse ? ScanDirection.Reverse : ScanDirection.Forward,
+            includeNaN ? NanPolicy.Propagate : NanPolicy.Omit);
+        var idx = new double[m.Re.Length];
+        for (int l = 0; l < lane.Count; l++)
+            for (int k = 0, p = lane.Start(l); k < lane.Length; k++, p += lane.Inner)
+                idx[p] = linear ? lane.Start(l) + at[p] * lane.Inner + 1 : at[p] + 1;
         var rc = m.IsInteger || m.Class == MClass.Single ? m.Class : MClass.Double;
         var values = new Mat(rc, m.Dims, res);
         return nargout < 2 ? new MValue[] { values } : new MValue[] { values, new Mat(MClass.Double, m.Dims, idx) };
@@ -585,9 +588,9 @@ public static class OctaveFns
         for (int o = 0; o < ln.Outer; o++)
             for (int i = 0; i < ln.Inner; i++)
             {
-                int b = o * ln.Len * ln.Inner + i;
+                int b = o * ln.Length * ln.Inner + i;
                 var lane = new List<double>();
-                for (int q = 0; q < ln.Len; q++) { double v = m.Re[b + q * ln.Inner]; if (!double.IsNaN(v)) lane.Add(v); }
+                for (int q = 0; q < ln.Length; q++) { double v = m.Re[b + q * ln.Inner]; if (!double.IsNaN(v)) lane.Add(v); }
                 var groups = lane.GroupBy(x => x).Select(g => (Value: g.Key, Count: g.Count())).OrderBy(g => g.Value).ToList();
                 int best = groups.Count == 0 ? 0 : groups.Max(g => g.Count);
                 var winners = groups.Where(g => g.Count == best).Select(g => g.Value).ToArray();

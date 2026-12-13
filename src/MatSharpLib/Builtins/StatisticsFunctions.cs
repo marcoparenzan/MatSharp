@@ -5,11 +5,10 @@ using MatSharpLib.Interpretation;
 using MatSharpLib.Runtime;
 using static MatSharpLib.Interpretation.A;
 
-namespace MatSharpLib.Kernels;
+namespace MatSharpLib.Builtins;
 
-/// <summary>MATLAB/Octave functions that exist only with the kernels package: <c>quantile</c> and <c>prctile</c> (on <see cref="Statistics.Quantile{T}"/>) and
+/// <summary>MATLAB/Octave functions: <c>quantile</c> and <c>prctile</c> (on <see cref="Statistics.Quantile{T}"/>) and
 /// <c>gradient</c> (on <see cref="Statistics.Gradient{T}(ReadOnlySpan{T}, Lane, T, Span{T})"/>, vectors and matrices, scalar or coordinate spacing, central differences as Octave).
-/// MatSharp itself does not have them, so an engine that never calls <see cref="Register(Interp)"/> works as before and reports them as undefined.
 /// Defaults as Octave: probabilities <c>[0 .25 .5 .75 1]</c>, the first non-singleton dimension, method 5 (Hazen); NaN values are ignored.
 /// Real double, single and integer input is handled (single gives single, integers give double, as Octave); logical, char and complex input are errors.
 /// Methods 1 to 9 of Hyndman and Fan are available. A scalar integer P of 2 or more asks for that many equidistant quantiles, (1:P)/(P+1), as Octave. For a vector the result has the orientation of P, as in Octave;

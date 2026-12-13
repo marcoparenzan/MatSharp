@@ -1,3 +1,5 @@
+using System.Numerics;
+using MathemaSharp.Kernels;
 using MatSharpLib.Interpretation;
 using MatSharpLib.Runtime;
 using static MatSharpLib.Interpretation.A;
@@ -7,17 +9,7 @@ namespace MatSharpLib.Builtins;
 /// <summary>Reductions and scans along a dimension, extrema, sorting, searching and set operations.</summary>
 public static class ReduceFns
 {
-    internal readonly record struct Lane(int Len, int Inner, int Outer);
-
-    internal static Lane LaneOf(int[] dims, int dim)
-    {
-        int len = dim < dims.Length ? dims[dim] : 1;
-        int inner = 1;
-        for (int i = 0; i < Math.Min(dim, dims.Length); i++) inner *= dims[i];
-        int outer = 1;
-        for (int i = dim + 1; i < dims.Length; i++) outer *= dims[i];
-        return new Lane(len, inner, outer);
-    }
+    internal static Lane LaneOf(int[] dims, int dim) => Lane.ForColumnMajorDim(dims, dim);
 
     internal static int DefaultDim(MValue m) => CoreFns.FirstNonSingleton(m);
 
@@ -32,140 +24,211 @@ public static class ReduceFns
 
     static Mat Flat(Mat m) => new(m.Class, new[] { m.Numel, 1 }, m.Re, m.Im);
 
-    /// <summary>When set (by the "omitnan" option), Reduce drops NaN values from every lane before applying the function.</summary>
+    /// <summary>When set (by the "omitnan" option), the reductions leave NaN values out.</summary>
     [ThreadStatic] internal static bool OmitNan;
 
-    internal static Mat Reduce(Mat m, int dim, Func<double[], double> f, MClass rc)
+    /// <summary>Set by the "includenan" option; only <c>range</c>, which leaves NaN out by default, needs to know.</summary>
+    [ThreadStatic] internal static bool IncludeNan;
+
+    /// <summary>The output type option of the call being reduced: "double", "native", "default" or none.</summary>
+    [ThreadStatic] internal static string? OutputType;
+
+    static NanPolicy Nan => OmitNan ? NanPolicy.Omit : NanPolicy.Propagate;
+
+    /// <summary>The class of a result: "double" and "native" say it, otherwise it is <paramref name="byDefault"/>.</summary>
+    static MClass Output(Mat m, MClass byDefault) => OutputType switch
     {
-        if (dim == -2) { m = Flat(m); dim = 0; }
-        if (dim < 0)
-        {
-            if (m.Dims.Length == 2 && m.Dims[0] == 0 && m.Dims[1] == 0) return new Mat(rc, Mat.D11, new[] { f(Array.Empty<double>()) });
-            dim = DefaultDim(m);
-        }
-        var ln = LaneOf(m.Dims, dim);
-        int k = Math.Max(m.Dims.Length, dim + 1);
-        var od = new int[k];
-        for (int i = 0; i < k; i++) od[i] = i < m.Dims.Length ? m.Dims[i] : 1;
+        "double" => MClass.Double,
+        "native" when !m.IsLogical && !m.IsChar => m.Class,
+        _ => byDefault,
+    };
+
+    /// <summary>With "double" single data is accumulated in double.</summary>
+    static Mat Widen(Mat m) => OutputType == "double" && m.Class == MClass.Single ? new Mat(MClass.Double, m.Dims, m.Re, m.Im) : m;
+
+    static int[] Reduced(int[] dims, int dim)
+    {
+        var od = new int[Math.Max(dims.Length, dim + 1)];
+        for (int i = 0; i < od.Length; i++) od[i] = i < dims.Length ? dims[i] : 1;
         od[dim] = 1;
-        var res = new double[ln.Inner * ln.Outer];
-        var buf = new double[ln.Len];
-        for (int o = 0; o < ln.Outer; o++)
-            for (int i = 0; i < ln.Inner; i++)
-            {
-                int b = o * ln.Len * ln.Inner + i;
-                for (int q = 0; q < ln.Len; q++) buf[q] = m.Re[b + q * ln.Inner];
-                res[o * ln.Inner + i] = OmitNan ? f(buf.Where(x => !double.IsNaN(x)).ToArray()) : f(buf);
-            }
-        if (rc != MClass.Double && rc != MClass.Logical) for (int i = 0; i < res.Length; i++) res[i] = Mat.Sat(rc, res[i]);
+        return od;
+    }
+
+    static void Saturate(double[] values, MClass rc)
+    {
+        if (rc != MClass.Double && rc != MClass.Logical) for (int i = 0; i < values.Length; i++) values[i] = Mat.Sat(rc, values[i]);
+    }
+
+    /// <summary>The array and the 0-based dimension a reduction works on: 'all' flattens, and by default the first dimension that is not 1.</summary>
+    static (Mat, int) Along(Mat m, int dim)
+    {
+        if (dim == -2) return (Flat(m), 0);
+        return (m, dim >= 0 ? dim : DefaultDim(m));
+    }
+
+    /// <summary>[] reduced without a dimension gives a scalar.</summary>
+    static bool IsBareEmpty(Mat m, int dim) => dim == -1 && m.Dims is [0, 0];
+
+    /// <summary>Reduces the real part of <paramref name="m"/> along a dimension, in the precision of its class.</summary>
+    static Mat Reduce<TFunction>(Mat m, int dim, TFunction function, MClass rc) where TFunction : struct, ILaneFunction
+    {
+        int[] od; Lane lane;
+        if (IsBareEmpty(m, dim)) { od = Mat.D11; lane = Lane.Flat(0); }
+        else
+        {
+            (m, dim) = Along(m, dim);
+            od = Reduced(m.Dims, dim);
+            lane = LaneOf(m.Dims, dim);
+        }
+        var res = Numeric.Apply(m.Re, lane, lane.Count, m.Class == MClass.Single, function);
+        Saturate(res, rc);
         return new Mat(rc, od, res);
     }
 
-    static Mat Scan(Mat m, int dim, Func<double[], double[]> f)
+    /// <summary>A reduction defined on complex values (sum and mean part by part).</summary>
+    static Mat ByParts<TFunction>(Mat m, int dim, TFunction function, MClass rc) where TFunction : struct, ILaneFunction
+    {
+        var re = Reduce(m, dim, function, rc);
+        if (m.Im == null) return re;
+        var im = Reduce(new Mat(m.Class, m.Dims, m.Im), dim, function, rc);
+        return Ops.Normalize(new Mat(re.Class, re.Dims, re.Re, im.Re));
+    }
+
+    static Mat ComplexProduct(Mat m, int dim, MClass rc)
+    {
+        int[] od; Lane lane;
+        if (IsBareEmpty(m, dim)) { od = Mat.D11; lane = Lane.Flat(0); }
+        else { (m, dim) = Along(m, dim); od = Reduced(m.Dims, dim); lane = LaneOf(m.Dims, dim); }
+        var re = new double[lane.Count]; var im = new double[lane.Count];
+        if (m.Class == MClass.Single) Product<float>(m, lane, re, im); else Product<double>(m, lane, re, im);
+        return Ops.Normalize(new Mat(rc, od, re, im));
+    }
+
+    static Complex<T>[] Values<T>(Mat m) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var z = new Complex<T>[m.Re.Length];
+        for (int i = 0; i < z.Length; i++) z[i] = new(T.CreateTruncating(m.Re[i]), T.CreateTruncating(m.Im![i]));
+        return z;
+    }
+
+    static void Product<T>(Mat m, Lane lane, double[] re, double[] im) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var result = new Complex<T>[lane.Count];
+        Reductions.Product<Complex<T>>(Values<T>(m), lane, result, OmitNan ? NanPolicy.Omit : NanPolicy.Propagate);
+        for (int i = 0; i < result.Length; i++) { re[i] = double.CreateTruncating(result[i].Real); im[i] = double.CreateTruncating(result[i].Imaginary); }
+    }
+
+    /// <summary>The second argument of var and std: 0 (divide by n − 1), 1 (divide by n) or a weight for each element.</summary>
+    static Mat Spread(MValue[] a, bool squareRoot)
+    {
+        var m = M(a[0], squareRoot ? "std" : "var");
+        int dim = DimArg(a, 2);
+        if (a.Length <= 1 || a[1].Numel <= 1) return Spread(m, dim, a.Length > 1 && a[1].Numel > 0 ? I(a[1]) : 0, squareRoot);
+        var weights = M(a[1]).Re;
+        var (x, along) = Along(m, dim);
+        if (x.Im != null || (weights.Length != LaneOf(x.Dims, along).Length && weights.Length != x.Re.Length) || weights.Any(w => !(w >= 0)))
+            throw new MatException("MATLAB:var:invalidWgts", "The weights must be non-negative, one for each element or one for each element along the dimension, and the data real.");
+        return Reduce(x, along, new WeightedSpreadOf(weights, squareRoot, Nan), FloatClass(x));
+    }
+
+    /// <summary>var and std; the variance of complex data is that of the real part plus that of the imaginary part.</summary>
+    static Mat Spread(Mat m, int dim, int w, bool squareRoot)
+    {
+        var rc = FloatClass(m);
+        int ddof = w == 1 ? 0 : 1;
+        if (m.Im == null) return Reduce(m, dim, new SpreadOf(ddof, squareRoot, Nan), rc);
+        var re = Reduce(m, dim, new SpreadOf(ddof, false, Nan), rc);
+        var im = Reduce(new Mat(m.Class, m.Dims, m.Im), dim, new SpreadOf(ddof, false, Nan), rc);
+        for (int i = 0; i < re.Re.Length; i++) re.Re[i] += im.Re[i];
+        if (squareRoot) for (int i = 0; i < re.Re.Length; i++) re.Re[i] = Math.Sqrt(re.Re[i]);
+        Saturate(re.Re, rc);
+        return re;
+    }
+
+    /// <summary><c>any</c> and <c>all</c>. A NaN is not counted by any and does not spoil all.</summary>
+    static Mat Truth(Mat m, int dim, bool all)
+    {
+        int[] od; Lane lane;
+        if (IsBareEmpty(m, dim)) { od = Mat.D11; lane = Lane.Flat(0); }
+        else { (m, dim) = Along(m, dim); od = Reduced(m.Dims, dim); lane = LaneOf(m.Dims, dim); }
+        var values = m.Re;
+        if (m.Im != null) values = m.Re.Select((x, i) => x != 0 || m.Im[i] != 0 ? 1.0 : 0.0).ToArray();
+        var result = new bool[lane.Count];
+        if (all) Reductions.All<double>(values, lane, result, nanIsNonZero: true);
+        else Reductions.Any<double>(values, lane, result, nanIsNonZero: false);
+        return new Mat(MClass.Logical, od, result.Select(b => b ? 1.0 : 0.0).ToArray());
+    }
+
+    /// <summary>cumsum and cumprod. Integers saturate, single is computed in single, complex values stay complex.</summary>
+    static Mat Cumulative(Mat m, int dim, ScanOp op)
     {
         if (dim < 0) dim = DefaultDim(m);
-        var ln = LaneOf(m.Dims, dim);
-        var res = new double[m.Re.Length];
-        var buf = new double[ln.Len];
-        for (int o = 0; o < ln.Outer; o++)
-            for (int i = 0; i < ln.Inner; i++)
-            {
-                int b = o * ln.Len * ln.Inner + i;
-                for (int q = 0; q < ln.Len; q++) buf[q] = m.Re[b + q * ln.Inner];
-                var outp = f(buf);
-                for (int q = 0; q < ln.Len; q++) res[b + q * ln.Inner] = outp[q];
-            }
+        var lane = LaneOf(m.Dims, dim);
         var rc = m.IsInteger || m.Class == MClass.Single ? m.Class : MClass.Double;
-        if (rc != MClass.Double) for (int i = 0; i < res.Length; i++) res[i] = Mat.Sat(rc, res[i]);
-        return new Mat(rc, m.Dims, res);
+        bool single = m.Class == MClass.Single;
+        if (m.Im != null && op == ScanOp.Product)
+        {
+            var re = new double[m.Re.Length]; var im = new double[m.Re.Length];
+            if (single) Scan<float>(m, lane, re, im); else Scan<double>(m, lane, re, im);
+            return Ops.Normalize(new Mat(rc, m.Dims, re, im));
+        }
+        var res = Numeric.Apply(m.Re, lane, m.Re.Length, single, new ScanOf(op));
+        Saturate(res, rc);
+        if (m.Im == null) return new Mat(rc, m.Dims, res);
+        return Ops.Normalize(new Mat(rc, m.Dims, res, Numeric.Apply(m.Im, lane, m.Im.Length, single, new ScanOf(op))));
     }
 
-    static MClass SumClass(Mat m) => m.IsInteger || m.Class == MClass.Single ? m.Class : MClass.Double;
+    static void Scan<T>(Mat m, Lane lane, double[] re, double[] im) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var result = new Complex<T>[m.Re.Length];
+        Scans.CumulativeProduct<Complex<T>>(Values<T>(m), lane, result);
+        for (int i = 0; i < result.Length; i++) { re[i] = double.CreateTruncating(result[i].Real); im[i] = double.CreateTruncating(result[i].Imaginary); }
+    }
+
     static MClass FloatClass(Mat m) => m.Class == MClass.Single ? MClass.Single : MClass.Double;
-
-    static double Sum(double[] v) { double s = 0; foreach (var x in v) s += x; return s; }
-
-    static double Mean(double[] v) => v.Length == 0 ? double.NaN : Sum(v) / v.Length;
-
-    static double Variance(double[] v, int w)
-    {
-        int n = v.Length;
-        if (n == 0) return double.NaN;
-        if (n == 1) return 0;
-        double mu = Mean(v), s = 0;
-        foreach (var x in v) s += (x - mu) * (x - mu);
-        return s / (w == 1 ? n : n - 1);
-    }
-
-    static double Median(double[] v)
-    {
-        if (v.Length == 0 || v.Any(double.IsNaN)) return double.NaN;
-        var s = (double[])v.Clone();
-        Array.Sort(s);
-        int n = s.Length;
-        return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
-    }
 
     public static void Register(Reg r)
     {
         r.F("sum", a =>
         {
             var m = M(a[0], "sum");
-            int dim = DimArg(a, 1);
-            var re = Reduce(m, dim, Sum, SumClass(m));
-            if (m.Im != null) { var im = Reduce(new Mat(m.Class, m.Dims, m.Im), dim, Sum, SumClass(m)); return Ops.Normalize(new Mat(re.Class, re.Dims, re.Re, im.Re)); }
-            return re;
+            // sum and prod of integers give double unless "native" is asked for, as Octave
+            return ByParts(Widen(m), DimArg(a, 1), new SumOf(Nan), Output(m, FloatClass(m)));
         });
         r.F("prod", a =>
         {
             var m = M(a[0], "prod");
-            return Reduce(m, DimArg(a, 1), v => { double p = 1; foreach (var x in v) p *= x; return p; }, SumClass(m));
+            var rc = Output(m, FloatClass(m));
+            return m.Im == null ? Reduce(Widen(m), DimArg(a, 1), new ProductOf(Nan), rc) : ComplexProduct(Widen(m), DimArg(a, 1), rc);
         });
         r.F("mean", a =>
         {
             var m = M(a[0], "mean");
-            int dim = DimArg(a, 1);
-            var re = Reduce(m, dim, Mean, FloatClass(m));
-            if (m.Im != null) { var im = Reduce(new Mat(m.Class, m.Dims, m.Im), dim, Mean, FloatClass(m)); return Ops.Normalize(new Mat(re.Class, re.Dims, re.Re, im.Re)); }
-            return re;
+            var rc = Output(m, FloatClass(m));
+            // Octave accumulates the mean of single data in double (its sum of single data stays in single)
+            if (m.Class == MClass.Single) m = new Mat(MClass.Double, m.Dims, m.Re, m.Im);
+            return ByParts(m, DimArg(a, 1), new MeanOf(Nan), rc);
         });
-        r.F("median", a => { var m = M(a[0], "median"); return Reduce(m, DimArg(a, 1), Median, FloatClass(m)); });
-        r.F("mode", a =>
+        r.F("median", a =>
         {
-            var m = M(a[0], "mode");
-            return Reduce(m, DimArg(a, 1), v =>
+            var m = M(a[0], "median");
+            if (m.Im != null) throw new MatException("MATLAB:UndefinedFunction", "The median of complex values is not supported.");
+            // Octave: an integer median stays in its class unless "double" or "default" is given
+            if (m.IsInteger && OutputType is "double" or "default")
             {
-                if (v.Length == 0) return double.NaN;
-                return v.GroupBy(x => x).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
-            }, FloatClass(m));
+                var rounded = Reduce(m, DimArg(a, 1), new MedianOf(Nan), m.Class);
+                return new Mat(MClass.Double, rounded.Dims, rounded.Re);
+            }
+            return Reduce(Widen(m), DimArg(a, 1), new MedianOf(Nan), Output(m, m.IsInteger ? m.Class : FloatClass(m)));
         });
-        r.F("var", a =>
-        {
-            var m = M(a[0], "var");
-            int w = a.Length > 1 && a[1].Numel > 0 ? I(a[1]) : 0;
-            return Reduce(m, DimArg(a, 2), v => Variance(v, w), FloatClass(m));
-        });
-        r.F("std", a =>
-        {
-            var m = M(a[0], "std");
-            int w = a.Length > 1 && a[1].Numel > 0 ? I(a[1]) : 0;
-            return Reduce(m, DimArg(a, 2), v => Math.Sqrt(Variance(v, w)), FloatClass(m));
-        });
-        r.F("range", a => { var m = M(a[0]); return Reduce(m, DimArg(a, 1), v => v.Length == 0 ? double.NaN : v.Max() - v.Min(), FloatClass(m)); });
-        r.F("any", a =>
-        {
-            var m = M(a[0], "any");
-            return Reduce(m, DimArg(a, 1), v => v.Any(x => x != 0 && !double.IsNaN(x)) ? 1 : 0, MClass.Logical);
-        });
-        r.F("all", a =>
-        {
-            var m = M(a[0], "all");
-            return Reduce(m, DimArg(a, 1), v => v.All(x => x != 0) ? 1 : 0, MClass.Logical);
-        });
-        r.F("cumsum", a => { var m = M(a[0]); return Scan(m, DimArg(a, 1), v => { var o = new double[v.Length]; double s = 0; for (int i = 0; i < v.Length; i++) o[i] = s += v[i]; return o; }); });
-        r.F("cumprod", a => { var m = M(a[0]); return Scan(m, DimArg(a, 1), v => { var o = new double[v.Length]; double s = 1; for (int i = 0; i < v.Length; i++) o[i] = s *= v[i]; return o; }); });
-        r.F("cummax", a => { var m = M(a[0]); return Scan(m, DimArg(a, 1), v => { var o = new double[v.Length]; double s = double.NaN; for (int i = 0; i < v.Length; i++) { if (double.IsNaN(s) || v[i] > s) s = v[i]; o[i] = s; } return o; }); });
-        r.F("cummin", a => { var m = M(a[0]); return Scan(m, DimArg(a, 1), v => { var o = new double[v.Length]; double s = double.NaN; for (int i = 0; i < v.Length; i++) { if (double.IsNaN(s) || v[i] < s) s = v[i]; o[i] = s; } return o; }); });
+        r.F("var", a => Spread(a, squareRoot: false));
+        r.F("std", a => Spread(a, squareRoot: true));
+        r.F("range", a => { var m = M(a[0]); return Reduce(m, DimArg(a, 1), new RangeOf(IncludeNan ? NanPolicy.Propagate : NanPolicy.Omit), m.IsInteger ? m.Class : FloatClass(m)); });
+        r.F("any", a => Truth(M(a[0], "any"), DimArg(a, 1), all: false));
+        r.F("all", a => Truth(M(a[0], "all"), DimArg(a, 1), all: true));
+        r.F("cumsum", a => Cumulative(M(a[0]), DimArg(a, 1), ScanOp.Sum));
+        r.F("cumprod", a => Cumulative(M(a[0]), DimArg(a, 1), ScanOp.Product));
+        // mode, cummax and cummin, with all their outputs, are in OctaveFns
 
         r.N("max", (it, a, n) => Extremum(a, n, true));
         r.N("min", (it, a, n) => Extremum(a, n, false));
@@ -185,7 +248,7 @@ public static class ReduceFns
             if (x.Numel != y.Numel && !(x.Dims.Length == 2 && Dm.Eq(x.Dims, y.Dims))) throw new MatException("MATLAB:dot:InputSizeMismatch", "A and B must be same size.");
             if (x.IsVector || x.Numel == 1) return Num(x.Re.Zip(y.Re, (p, q) => p * q).Sum());
             var prod = Ops.Zip(x, y, (p, q) => p * q, MClass.Double);
-            return Reduce(prod, -1, Sum, MClass.Double);
+            return Reduce(prod, -1, new SumOf(Nan), MClass.Double);
         });
         r.F("cross", a =>
         {
@@ -196,17 +259,11 @@ public static class ReduceFns
         });
         r.F("trapz", a =>
         {
-            if (a.Length == 1)
-            {
-                var y = M(a[0]);
-                double s = 0;
-                for (int i = 1; i < y.Numel; i++) s += (y.Re[i] + y.Re[i - 1]) / 2;
-                return Num(s);
-            }
-            var x = M(a[0]); var yy = M(a[1]);
-            double t = 0;
-            for (int i = 1; i < yy.Numel; i++) t += (x.Re[i] - x.Re[i - 1]) * (yy.Re[i] + yy.Re[i - 1]) / 2;
-            return Num(t);
+            var y = M(a[^1]);
+            var x = a.Length > 1 ? M(a[0]) : null;
+            bool single = y.Class == MClass.Single || x?.Class == MClass.Single;
+            var value = Numeric.Apply(y.Re, Lane.Flat(y.Numel), 1, single, new TrapezoidOf(x?.Re));
+            return new Mat(single ? MClass.Single : MClass.Double, Mat.D11, value);
         });
         r.F("cumtrapz", a =>
         {
@@ -227,16 +284,9 @@ public static class ReduceFns
         r.F("histc", a =>
         {
             var x = M(a[0]); var edges = M(a[1]);
-            var cnt = new double[edges.Numel];
-            foreach (var v in x.Re)
-            {
-                for (int k = edges.Numel - 1; k >= 0; k--)
-                {
-                    if (k == edges.Numel - 1 ? v == edges.Re[k] : v >= edges.Re[k] && v < edges.Re[k + 1]) { cnt[k]++; break; }
-                    if (k < edges.Numel - 1 && v >= edges.Re[k] && v < edges.Re[k + 1]) { cnt[k]++; break; }
-                }
-            }
-            return new Mat(edges.Dims, cnt);
+            var counts = new long[Statistics.HistogramBins(edges.Numel, HistogramLastBin.ExactLastEdge)];
+            Statistics.Histogram<double>(x.Re, Lane.Flat(x.Numel), edges.Re, counts, HistogramLastBin.ExactLastEdge);
+            return new Mat(edges.Dims, counts.Select(c => (double)c).ToArray());
         });
         r.F("accumarray", a =>
         {
@@ -305,17 +355,18 @@ public static class ReduceFns
 
     static Mat DiffOnce(Mat m, int dim)
     {
-        var ln = LaneOf(m.Dims, dim);
-        if (ln.Len <= 1) return new Mat(m.Class, ZeroAlong(m.Dims, dim), Array.Empty<double>());
+        var lane = LaneOf(m.Dims, dim);
+        if (lane.Length <= 1) return new Mat(m.Class, ZeroAlong(m.Dims, dim), Array.Empty<double>());
         var nd = (int[])m.Dims.Clone();
-        nd[dim] = ln.Len - 1;
-        var res = new double[Dm.Numel(nd)];
-        int nl = ln.Len - 1;
-        for (int o = 0; o < ln.Outer; o++)
-            for (int i = 0; i < ln.Inner; i++)
-                for (int q = 0; q < nl; q++)
-                    res[o * nl * ln.Inner + q * ln.Inner + i] = m.Re[o * ln.Len * ln.Inner + (q + 1) * ln.Inner + i] - m.Re[o * ln.Len * ln.Inner + q * ln.Inner + i];
-        return new Mat(m.IsInteger ? m.Class : MClass.Double, nd, res);
+        nd[dim] = lane.Length - 1;
+        var rc = m.IsInteger || m.Class == MClass.Single ? m.Class : MClass.Double;
+        double[] Apply(double[] part)
+        {
+            var res = Numeric.Apply(part, lane, Dm.Numel(nd), m.Class == MClass.Single, new DifferenceOf(1));
+            Saturate(res, rc);
+            return res;
+        }
+        return m.Im == null ? new Mat(rc, nd, Apply(m.Re)) : Ops.Normalize(new Mat(rc, nd, Apply(m.Re), Apply(m.Im)));
     }
 
     static int[] ZeroAlong(int[] d, int dim) { var r = (int[])d.Clone(); r[dim] = 0; return r; }
@@ -345,7 +396,7 @@ public static class ReduceFns
         int k = Math.Max(x.Dims.Length, dim + 1);
         var od = new int[k];
         for (int i = 0; i < k; i++) od[i] = i < x.Dims.Length ? x.Dims[i] : 1;
-        if (ln.Len == 0) { od[dim] = 0; return new MValue[] { new Mat(x.Class, od, Array.Empty<double>()), new Mat(od, Array.Empty<double>()) }; }
+        if (ln.Length == 0) { od[dim] = 0; return new MValue[] { new Mat(x.Class, od, Array.Empty<double>()), new Mat(od, Array.Empty<double>()) }; }
         od[dim] = 1;
         var vals = new double[ln.Inner * ln.Outer];
         var idxs = new double[vals.Length];
@@ -353,9 +404,9 @@ public static class ReduceFns
         for (int o = 0; o < ln.Outer; o++)
             for (int i = 0; i < ln.Inner; i++)
             {
-                int b = o * ln.Len * ln.Inner + i;
+                int b = o * ln.Length * ln.Inner + i;
                 int best = -1;
-                for (int q = 0; q < ln.Len; q++)
+                for (int q = 0; q < ln.Length; q++)
                 {
                     double v = x.Re[b + q * ln.Inner];
                     if (x.Im != null)
@@ -408,12 +459,12 @@ public static class ReduceFns
         var vals = new double[m.Re.Length];
         var idxs = new double[m.Re.Length];
         double[]? ims = m.Im != null ? new double[m.Re.Length] : null;
-        var ord = new int[ln.Len];
+        var ord = new int[ln.Length];
         for (int o = 0; o < ln.Outer; o++)
             for (int i = 0; i < ln.Inner; i++)
             {
-                int b = o * ln.Len * ln.Inner + i;
-                for (int q = 0; q < ln.Len; q++) ord[q] = q;
+                int b = o * ln.Length * ln.Inner + i;
+                for (int q = 0; q < ln.Length; q++) ord[q] = q;
                 Array.Sort(ord, (p, q) =>
                 {
                     double vp = m.Re[b + p * ln.Inner], vq = m.Re[b + q * ln.Inner];
@@ -429,7 +480,7 @@ public static class ReduceFns
                     if (desc) c = -c;   // NaN first when descending
                     return c != 0 ? c : p.CompareTo(q);
                 });
-                for (int q = 0; q < ln.Len; q++)
+                for (int q = 0; q < ln.Length; q++)
                 {
                     vals[b + q * ln.Inner] = m.Re[b + ord[q] * ln.Inner];
                     if (ims != null) ims[b + q * ln.Inner] = m.Im![b + ord[q] * ln.Inner];

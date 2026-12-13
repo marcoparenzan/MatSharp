@@ -9,6 +9,7 @@
 arrays, `'all'`, `'omitnan'`/`'native'`, weight vectors, several dimensions, any call with more than one output except `[m, i] = max/min(x)`,
 `diff` past the length of the dimension.
 
+* **Reductions on the shared kernels (2026-12-13, M-16).** The split below is reversed: the kernels are part of `MatSharpLib` and there is one implementation of each reduction.
 * **Dependency split (2026-11-06, decision M-14).** `MatSharpLib` references `MathemaSharp.Core` and `MathemaSharp.LinearAlgebra` and nothing else; the typed `\` solver and `mathema_solve` moved from the NDSharp bridge into the default engine. The kernels moved out of the bridge into the optional project `MatSharpLib.Kernels` (`ReductionFunctions.Register(engine)`, called last by the `matsharp` tool); a plain `MatEngine` keeps the original builtins and gives the same results.
 * `MatSharpLib.Kernels` also provides `quantile`, `prctile` and `gradient` (kernels `Statistics.Quantile`; methods 1 to 9; checked against GNU Octave 11.3.0 with `ops/OctaveDiff.cs` and Octave's embedded tests with `ops/OctaveSuite.cs --kernels`, report `docs/octave-suite-kernels.md`). They are undefined in an engine that does not register the package.
 * Versions: `MatSharp.Interpreter` 0.1.1-net11-preview.7, `MatSharp.NDSharp` .6, `MatSharp.Kernels` .1, `MatSharp` .6 (project references; no package produced, nothing published).

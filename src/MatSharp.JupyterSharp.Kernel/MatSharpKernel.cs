@@ -1,7 +1,6 @@
 using JupyterSharp.Kernels.Abstractions;
 using MatSharpLib;
 using MatSharpLib.Builtins;
-using MatSharpLib.Kernels;
 using MatSharpLib.Lexing;
 using MatSharpLib.NDSharpBridge;
 using MatSharpLib.Plot;
@@ -28,7 +27,6 @@ public sealed class MatSharpKernel : IKernel
         _engine = new MatEngine(_out, _out);
         NDSharpFunctions.Register(_engine);
         _plots = PlotFunctions.Register(_engine);
-        ReductionFunctions.Register(_engine);   // optional lane kernels, last: they wrap the builtins registered above
         _plots.Sink = (_, png) => _sink?.WriteImage("image/png", png);
     }
 

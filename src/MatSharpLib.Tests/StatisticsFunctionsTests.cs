@@ -1,33 +1,18 @@
 // Copyright (c) 2026 Marco Parenzan
 // Licensed under the MIT License. See the LICENSE file in the project root.
 using MatSharpLib;
-using MatSharpLib.Kernels;
 using MatSharpLib.Runtime;
 
 namespace MatSharpLib.Tests;
 
-/// <summary>quantile and prctile exist only with the optional kernels package. Expected values are worked out by hand from the Hyndman-Fan definitions and,
+/// <summary>quantile, prctile and gradient. Expected values are worked out by hand from the Hyndman-Fan definitions and,
 /// where noted, were confirmed against GNU Octave 11.3.0 by ops/OctaveDiff.cs (see docs/octave-diff.md).</summary>
 public class StatisticsFunctionsTests
 {
-    static MatEngine Make(bool kernels = true)
-    {
-        var e = new MatEngine(new StringWriter(), new StringWriter());
-        if (kernels) ReductionFunctions.Register(e);
-        return e;
-    }
+    static MatEngine Make() => new(new StringWriter(), new StringWriter());
 
     static double[] Values(MatEngine e, string expr) => ((Mat)e.Eval(expr)).Re;
     static int[] Dims(MatEngine e, string expr) => ((Mat)e.Eval(expr)).Dims;
-
-    [Fact]
-    public void WithoutThePackageTheFunctionsAreUndefined()
-    {
-        var e = Make(kernels: false);
-        Assert.Throws<MatException>(() => e.Eval("quantile([1 2 3 4], 0.5)"));
-        Assert.Throws<MatException>(() => e.Eval("prctile([1 2 3 4], 50)"));
-        Assert.Equal(2.5, Values(Make(), "median([1 2 3 4])")[0]);   // everything else is as before
-    }
 
     [Theory]
     [InlineData(1, 1.0)]
@@ -99,15 +84,6 @@ public class StatisticsFunctionsTests
         Assert.Throws<MatException>(() => e.Eval("quantile([1 2 3], 0.5, 0)"));
     }
 
-    [Fact]
-    public void RegisteringTwiceDoesNotChangeResults()
-    {
-        var e = Make();
-        ReductionFunctions.Register(e);
-        Assert.Equal(new[] { 2.0 }, Values(e, "quantile([1 2 3], 0.5)"));
-        Assert.Equal(new[] { 6.0 }, Values(e, "sum([1 2 3])"));
-    }
-
     // gradient: values and shapes as GNU Octave 11.3.0 gives them (ops/OctaveDiff.cs)
     [Fact]
     public void GradientOfVectors()
@@ -150,7 +126,5 @@ public class StatisticsFunctionsTests
         Assert.Throws<MatException>(() => e.Eval("gradient(int8([1 4 9 16]))"));
         Assert.Throws<MatException>(() => e.Eval("gradient([1 2 3], [0 1])"));
         Assert.Throws<MatException>(() => e.Eval("gradient()"));
-        var undefined = Make(kernels: false);
-        Assert.Throws<MatException>(() => undefined.Eval("gradient([1 2 3])"));
     }
 }
