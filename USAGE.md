@@ -58,7 +58,7 @@ Without the extension, run a file from a terminal with `matsharp run file.m`.
 
 Reference `src/MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj` and keep the sibling
 NDSharp and MathemaSharp checkouts available. `ToView` returns the `NDArray<double>` of `MathemaSharp.Arrays`
-(it was `NDSharp.ArrayView<double>` until 2026-12-12); installed preview packages do not provide this adapter yet.
+(it was `NDSharp.ArrayView<double>` until 2026-12-12); the adapter is in the package `MatSharp.NDSharp` 0.1.1-net11-preview.6 of the local feed, with `MatSharp.Interpreter` 0.1.1-net11-preview.9.
 
 ```csharp
 using MatSharpLib.NDSharpBridge;

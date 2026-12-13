@@ -38,7 +38,7 @@ samples/navierstokes/      cavity.m (port of NavierStokes.Core/CavitySolver.cs),
 
 `MatArrayViews.ToView` and `FromView`, in `MatSharpLib.NDSharpBridge`, provide
 explicit shared-storage interop for real dense class-double matrices. The optional
-bridge now references the NDSharp source project; MatSharpLib references MathemaSharp.Core, MathemaSharp.Kernels and MathemaSharp.LinearAlgebra (BCL only): reductions, scans and statistics run on the shared lane kernels (the former optional `MatSharpLib.Kernels` project is part of the library).
+bridge now references the NDSharp source project; MatSharpLib references MathemaSharp.Core, Arrays, Kernels and LinearAlgebra (BCL only): reductions, scans, linear algebra, broadcasting and statistics run on the shared lane kernels (the former optional `MatSharpLib.Kernels` project is part of the library).
 Shared writes bypass interpreter copy-on-write. Existing ToNd/FromNd behaviour is
 unchanged. PySharp integration and the full common-core gate remain pending.
 
