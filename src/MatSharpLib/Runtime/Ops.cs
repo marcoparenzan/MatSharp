@@ -1,4 +1,5 @@
 using System.Numerics;
+using MathemaSharp.Arrays;
 
 namespace MatSharpLib.Runtime;
 
@@ -52,95 +53,60 @@ public static class Ops
         return r;
     }
 
-    // maps result linear index -> source linear index for a broadcast operand
-    static int[] BroadcastMap(int[] src, int[] rd)
+    // MATLAB aligns dimensions from the first one and stores by columns; with the shapes reversed that is NumPy's rule over rows,
+    // so the shared elementwise engine does the broadcasting.
+    static NDArray<T> Reversed<T>(T[] data, int[] dims)
     {
-        int n = Dm.Numel(rd);
-        var map = new int[n];
-        int k = rd.Length;
-        var stride = new int[k];
-        int s = 1;
-        for (int d = 0; d < k; d++)
-        {
-            int sd = d < src.Length ? src[d] : 1;
-            stride[d] = sd == 1 ? 0 : s;
-            s *= sd;
-        }
-        var ctr = new int[k];
-        int off = 0;
-        for (int i = 0; i < n; i++)
-        {
-            map[i] = off;
-            for (int d = 0; d < k; d++)
-            {
-                ctr[d]++; off += stride[d];
-                if (ctr[d] < rd[d]) break;
-                off -= stride[d] * ctr[d]; ctr[d] = 0;
-            }
-        }
-        return map;
+        var shape = (int[])dims.Clone();
+        Array.Reverse(shape);
+        return NDArray<T>.Wrap(data, shape);
     }
 
-    static double[] ZipRaw(double[] a, int[] ad, double[] b, int[] bd, Func<double, double, double> f, out int[] rd)
+    static int[] ResultDims<T>(T[] a, int[] ad, T[] b, int[] bd) =>
+        b.Length == 1 && a.Length != 1 ? ad : a.Length == 1 && b.Length != 1 ? bd : Dm.Eq(ad, bd) ? ad : BroadcastDims(ad, bd);
+
+    static double[] ZipRaw<TOperator>(double[] a, int[] ad, double[] b, int[] bd, out int[] rd) where TOperator : IBinaryOperator<double, double, double>
     {
-        if (a.Length == 1 && b.Length == 1) { rd = Mat.D11; return new[] { f(a[0], b[0]) }; }
-        if (b.Length == 1)
-        {
-            rd = ad; var r = new double[a.Length]; double y = b[0];
-            for (int i = 0; i < r.Length; i++) r[i] = f(a[i], y);
-            return r;
-        }
-        if (a.Length == 1)
-        {
-            rd = bd; var r = new double[b.Length]; double x = a[0];
-            for (int i = 0; i < r.Length; i++) r[i] = f(x, b[i]);
-            return r;
-        }
-        if (Dm.Eq(ad, bd))
-        {
-            rd = ad; var r = new double[a.Length];
-            for (int i = 0; i < r.Length; i++) r[i] = f(a[i], b[i]);
-            return r;
-        }
-        rd = BroadcastDims(ad, bd);
-        var ma = BroadcastMap(ad, rd);
-        var mb = BroadcastMap(bd, rd);
-        var res = new double[ma.Length];
-        for (int i = 0; i < res.Length; i++) res[i] = f(a[ma[i]], b[mb[i]]);
-        return res;
+        if (a.Length == 1 && b.Length == 1) { rd = Mat.D11; return new[] { TOperator.Invoke(a[0], b[0]) }; }
+        rd = ResultDims(a, ad, b, bd);
+        return Elementwise.Apply<double, double, double, TOperator>(Reversed(a, ad), Reversed(b, bd)).Buffer;
     }
 
-    public static Mat Zip(Mat a, Mat b, Func<double, double, double> f, MClass rc)
+    static Mat Saturated(double[] re, int[] dims, MClass rc)
     {
-        var re = ZipRaw(a.Re, a.Dims, b.Re, b.Dims, f, out var rd);
         if (rc != MClass.Double && rc != MClass.Char)
             for (int i = 0; i < re.Length; i++) re[i] = Mat.Sat(rc, re[i]);
-        return new Mat(rc, rd, re);
+        return new Mat(rc, dims, re);
+    }
+
+    static Mat Zip<TOperator>(Mat a, Mat b, MClass rc) where TOperator : IBinaryOperator<double, double, double>
+    {
+        var re = ZipRaw<TOperator>(a.Re, a.Dims, b.Re, b.Dims, out var rd);
+        return Saturated(re, rd, rc);
+    }
+
+    /// <summary>A function of two real values over broadcast operands, saturated to the result class.</summary>
+    public static Mat Zip(Mat a, Mat b, Func<double, double, double> f, MClass rc)
+    {
+        if (a.Re.Length == 1 && b.Re.Length == 1) return Saturated(new[] { f(a.Re[0], b.Re[0]) }, Mat.D11, rc);
+        var rd = ResultDims(a.Re, a.Dims, b.Re, b.Dims);
+        return Saturated(Reversed(a.Re, a.Dims).Combine(Reversed(b.Re, b.Dims), f).Buffer, rd, rc);
     }
 
     static Mat ZipComplex(Mat a, Mat b, Func<Complex, Complex, Complex> f, MClass rc)
     {
-        int[] rd;
-        int n;
-        int[]? ma = null, mb = null;
-        if (a.Re.Length == 1 && b.Re.Length == 1) { rd = Mat.D11; n = 1; }
-        else if (b.Re.Length == 1) { rd = a.Dims; n = a.Re.Length; }
-        else if (a.Re.Length == 1) { rd = b.Dims; n = b.Re.Length; }
-        else if (Dm.Eq(a.Dims, b.Dims)) { rd = a.Dims; n = a.Re.Length; }
-        else { rd = BroadcastDims(a.Dims, b.Dims); ma = BroadcastMap(a.Dims, rd); mb = BroadcastMap(b.Dims, rd); n = ma.Length; }
-
-        var re = new double[n];
-        var im = new double[n];
-        bool sa = a.Re.Length == 1, sb = b.Re.Length == 1;
-        for (int i = 0; i < n; i++)
+        static Complex[] Values(Mat m)
         {
-            int ia = ma != null ? ma[i] : sa ? 0 : i;
-            int ib = mb != null ? mb[i] : sb ? 0 : i;
-            var x = new Complex(a.Re[ia], a.Im?[ia] ?? 0);
-            var y = new Complex(b.Re[ib], b.Im?[ib] ?? 0);
-            var z = f(x, y);
-            re[i] = z.Real; im[i] = z.Imaginary;
+            var z = new Complex[m.Re.Length];
+            for (int i = 0; i < z.Length; i++) z[i] = new(m.Re[i], m.Im?[i] ?? 0);
+            return z;
         }
+        Complex[] x = Values(a), y = Values(b);
+        var rd = ResultDims(x, a.Dims, y, b.Dims);
+        var values = Reversed(x, a.Dims).Combine(Reversed(y, b.Dims), f).Buffer;
+        var re = new double[values.Length];
+        var im = new double[values.Length];
+        for (int i = 0; i < values.Length; i++) { re[i] = values[i].Real; im[i] = values[i].Imaginary; }
         return Normalize(new Mat(rc, rd, re, im));
     }
 
@@ -205,14 +171,13 @@ public static class Ops
             double x = a.Re[0], y = b.Re[0];
             return Mat.Scalar(op switch { "+" => x + y, "-" => x - y, ".*" => x * y, _ => x / y });
         }
-        Func<double, double, double> f = op switch
+        return op switch
         {
-            "+" => static (x, y) => x + y,
-            "-" => static (x, y) => x - y,
-            ".*" => static (x, y) => x * y,
-            _ => static (x, y) => x / y,
+            "+" => Zip<Plus<double>>(a, b, rc),
+            "-" => Zip<Minus<double>>(a, b, rc),
+            ".*" => Zip<Times<double>>(a, b, rc),
+            _ => Zip<Over<double>>(a, b, rc),
         };
-        return Zip(a, b, f, rc);
     }
 
     static Mat Power(Mat a, Mat b)
@@ -228,7 +193,7 @@ public static class Ops
                         if (b.Re[j] != Math.Floor(b.Re[j]) && !double.IsInfinity(b.Re[j])) { needComplex = true; break; }
         }
         if (needComplex) return ZipComplex(a, b, (x, y) => x == Complex.Zero && y == Complex.Zero ? Complex.One : Complex.Pow(x, y), rc);
-        return Zip(a, b, Math.Pow, rc);
+        return Zip<Raised>(a, b, rc);
     }
 
     static Mat Compare(Mat a, Mat b, string op)
@@ -239,25 +204,23 @@ public static class Ops
             if (op == "~=") for (int i = 0; i < z.Re.Length; i++) z.Re[i] = 1 - z.Re[i];
             return new Mat(MClass.Logical, z.Dims, z.Re);
         }
-        Func<double, double, double> f = op switch
+        int[] rd;
+        var re = op switch
         {
-            "==" => static (x, y) => x == y ? 1 : 0,
-            "~=" => static (x, y) => x != y ? 1 : 0,
-            "<" => static (x, y) => x < y ? 1 : 0,
-            "<=" => static (x, y) => x <= y ? 1 : 0,
-            ">" => static (x, y) => x > y ? 1 : 0,
-            _ => static (x, y) => x >= y ? 1 : 0,
+            "==" => ZipRaw<Equal<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
+            "~=" => ZipRaw<Unequal<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
+            "<" => ZipRaw<Less<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
+            "<=" => ZipRaw<LessOrEqual<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
+            ">" => ZipRaw<Greater<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
+            _ => ZipRaw<GreaterOrEqual<double>>(a.Re, a.Dims, b.Re, b.Dims, out rd),
         };
-        var re = ZipRaw(a.Re, a.Dims, b.Re, b.Dims, f, out var rd);
         return new Mat(MClass.Logical, rd, re);
     }
 
     static Mat Logical(Mat a, Mat b, bool and)
     {
-        Func<double, double, double> f = and
-            ? static (x, y) => x != 0 && y != 0 ? 1 : 0
-            : static (x, y) => x != 0 || y != 0 ? 1 : 0;
-        var re = ZipRaw(a.Re, a.Dims, b.Re, b.Dims, f, out var rd);
+        int[] rd;
+        var re = and ? ZipRaw<Both>(a.Re, a.Dims, b.Re, b.Dims, out rd) : ZipRaw<Either>(a.Re, a.Dims, b.Re, b.Dims, out rd);
         return new Mat(MClass.Logical, rd, re);
     }
 

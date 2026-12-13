@@ -8,11 +8,12 @@
     <PackageId>MatSharp.Interpreter</PackageId>
     <Version>0.1.1-net11-preview.8</Version>
     <Authors>Marco Parenzan</Authors>
-    <Description>MatSharp — a MATLAB/Octave-compatible interpreter written from scratch in C#, embeddable via the MatEngine facade. Depends only on MathemaSharp.Core, Kernels and LinearAlgebra (all BCL only). No native dependency.</Description>
+    <Description>MatSharp — a MATLAB/Octave-compatible interpreter written from scratch in C#, embeddable via the MatEngine facade. Depends only on MathemaSharp.Core, Arrays, Kernels and LinearAlgebra (all BCL only). No native dependency.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>matlab;octave;interpreter;scripting;embedding;dotnet</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Arrays/MathemaSharp.Arrays.csproj" />
     <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Core/MathemaSharp.Core.csproj" />
     <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.Kernels/MathemaSharp.Kernels.csproj" />
     <ProjectReference Include="../../../MathemaSharp/src/libs/MathemaSharp.LinearAlgebra/MathemaSharp.LinearAlgebra.csproj" />

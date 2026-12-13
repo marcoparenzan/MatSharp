@@ -1,3 +1,5 @@
+using MathemaSharp.Arrays;
+using MathemaSharp.Kernels;
 using System.Globalization;
 using System.Numerics;
 namespace MatSharpLib.Runtime;
@@ -58,23 +60,29 @@ public sealed class GenericScalar<T> : MValue, IGenericScalar where T:INumber<T>
         {
             if(a.Cols!=b.Rows)throw new MatException("MATLAB:innerdim","Inner dimensions must agree.");
             var product=new T[checked(a.Rows*b.Cols)];
-            for(int j=0;j<b.Cols;j++)for(int i=0;i<a.Rows;i++)
-            { var sum=T.Zero;for(int k=0;k<a.Cols;k++)sum+=a.data[k*a.Rows+i]*b.data[j*b.Rows+k];product[j*a.Rows+i]=sum; }
+            // (a·b) by columns is (bᵀ·aᵀ) by rows: the shared kernel takes the storage as it is
+            Products.MatMul<T>(b.data,a.data,product,b.Cols,a.Cols,a.Rows);
             return new GenericScalar<T>(product,new[]{a.Rows,b.Cols});
         }
         if(op=="/" && !b.IsScalar)
             throw new MatException("MathemaSharp:typed:solve","Typed matrix division/solve is not implemented; use elementwise division or shared-kernel adapters.");
-        var dims=Ops.BroadcastDims(a.Dims,b.Dims);var values=new T[checked(dims[0]*dims[1])];
-        bool compare=op is "==" or "~=" or "<" or ">" or "<=" or ">=";
-        var logical=compare?new double[values.Length]:null;
-        for(int j=0;j<dims[1];j++)for(int i=0;i<dims[0];i++)
+        var dims=Ops.BroadcastDims(a.Dims,b.Dims);
+        NDArray<T> x=NDArray<T>.Wrap(a.data,a.Cols,a.Rows),y=NDArray<T>.Wrap(b.data,b.Cols,b.Rows);
+        if(op is "==" or "~=" or "<" or ">" or "<=" or ">=")
         {
-            var x=a.data[(a.Cols==1?0:j)*a.Rows+(a.Rows==1?0:i)];
-            var y=b.data[(b.Cols==1?0:j)*b.Rows+(b.Rows==1?0:i)];int index=j*dims[0]+i;
-            if(compare)logical![index]=(op switch {"=="=>x==y,"~="=>x!=y,"<"=>x<y,">"=>x>y,"<="=>x<=y,">="=>x>=y,_=>false})?1:0;
-            else values[index]=op switch {"+"=>x+y,"-"=>x-y,"*" or ".*"=>x*y,"/" or "./"=>x/y,"\\" or ".\\"=>y/x,_=>throw new MatException("MathemaSharp:typed:operator","Unsupported binary operator "+op)};
+            Func<T,T,double> test=op switch {"=="=>Equal<T>.Invoke,"~="=>Unequal<T>.Invoke,"<"=>Less<T>.Invoke,">"=>Greater<T>.Invoke,"<="=>LessOrEqual<T>.Invoke,_=>GreaterOrEqual<T>.Invoke};
+            return new Mat(MClass.Logical,dims,x.Combine(y,test).Buffer);
         }
-        return compare?new Mat(MClass.Logical,dims,logical!):new GenericScalar<T>(values,dims);
+        var values=op switch
+        {
+            "+"=>Elementwise.Apply<T,T,T,Plus<T>>(x,y),
+            "-"=>Elementwise.Apply<T,T,T,Minus<T>>(x,y),
+            "*" or ".*"=>Elementwise.Apply<T,T,T,Times<T>>(x,y),
+            "/" or "./"=>Elementwise.Apply<T,T,T,Over<T>>(x,y),
+            "\\" or ".\\"=>Elementwise.Apply<T,T,T,Under<T>>(x,y),
+            _=>throw new MatException("MathemaSharp:typed:operator","Unsupported binary operator "+op),
+        };
+        return new GenericScalar<T>(values.Buffer,dims);
     }
     public MValue Transpose()
     {
