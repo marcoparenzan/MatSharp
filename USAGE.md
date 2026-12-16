@@ -54,6 +54,14 @@ There is **no MatSharp kernel yet** (roadmap M4). Until then, MATLAB code can be
 
 Without the extension, run a file from a terminal with `matsharp run file.m`.
 
+## Notebook kernel
+
+The `matsharp` kernel of JupyterSharp (MATLAB/Octave cells on the MatSharp interpreter) installs from the NuGet feed:
+
+```powershell
+D:\Dev\Science\ScienceSharp\Install-Kernels.ps1 -Kernels matsharp -Register
+```
+
 ## Typed views from a source checkout
 
 Reference `src/MatSharpLib.NDSharp/MatSharpLib.NDSharp.csproj` and keep the sibling
