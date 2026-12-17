@@ -11,7 +11,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>matsharp</ToolCommandName>
     <PackageId>MatSharp</PackageId>
-    <Version>0.1.1-net11-preview.6</Version>
+    <Version>0.1.1-net11-preview.7</Version>
     <Authors>Marco Parenzan</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>MatSharp: a MATLAB/Octave interpreter written in C#, as a command-line tool.</Description>
@@ -21,4 +21,5 @@
     <ProjectReference Include="..\MatSharpLib.NDSharp\MatSharpLib.NDSharp.csproj" />
     <ProjectReference Include="..\MatSharpLib.Plot\MatSharpLib.Plot.csproj" />
   </ItemGroup>
+  <Import Project="..\..\..\ScienceSharp\notices\ThirdPartyNotices.targets" />
 </Project>
