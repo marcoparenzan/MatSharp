@@ -87,13 +87,16 @@ public sealed partial class Interp
         var previousFormat = Display.FormatProvider;
         Ops.ScopedWarning = warningSink;
         Display.FormatProvider = formatProvider;
+        EnterCall();
         try
         {
+            CheckDeadline();
             Hoist(prog.Body);
             Exec(prog.Body);
         }
         finally
         {
+            LeaveCall();
             Display.FormatProvider = previousFormat;
             Ops.ScopedWarning = previous;
         }
@@ -122,6 +125,7 @@ public sealed partial class Interp
 
     Flow ExecStmt(Stmt st)
     {
+        CheckDeadline();
         try
         {
             return ExecStmtCore(st);
@@ -151,6 +155,7 @@ public sealed partial class Interp
             {
                 while (Truth(Eval(w.Cond)))
                 {
+                    CheckDeadline();
                     var f = Exec(w.Body);
                     if (f == Flow.Break) break;
                     if (f == Flow.Return) return f;
@@ -161,6 +166,7 @@ public sealed partial class Interp
             {
                 do
                 {
+                    CheckDeadline();
                     var f = Exec(d.Body);
                     if (f == Flow.Break) break;
                     if (f == Flow.Return) return f;
@@ -458,6 +464,7 @@ public sealed partial class Interp
                 {
                     double x = a0 + i * st;
                     if (i == n - 1 && ((st > 0 && x > b0) || (st < 0 && x < b0))) x = b0;
+                    CheckDeadline();
                     Assign1(Mat.Scalar(x));
                     var f = Exec(fr.Body);
                     if (f == Flow.Break) break;
@@ -481,6 +488,7 @@ public sealed partial class Interp
                 for (int r = 0; r < rows; r++) offs[r] = c * rows + r;
                 item = it.Gather(offs, new[] { rows, 1 });
             }
+            CheckDeadline();
             Assign1(item);
             var f = Exec(fr.Body);
             if (f == Flow.Break) break;
@@ -878,6 +886,17 @@ public sealed partial class Interp
 
     public MValue[] CallNamed(string name, MValue[] args, int nargout)
     {
+        EnterCall();
+        try
+        {
+            CheckDeadline();
+            return CallNamedCore(name, args, nargout);
+        }
+        finally { LeaveCall(); }
+    }
+
+    MValue[] CallNamedCore(string name, MValue[] args, int nargout)
+    {
         if (Functions.TryGetValue(name, out var fd)) return CallUser(fd, args, nargout);
         if (Builtins.TryGetValue(name, out var b)) return CallBuiltin(name, b, args, nargout);
         var file = FindFile(name);
@@ -897,6 +916,17 @@ public sealed partial class Interp
     }
 
     public MValue[] CallFunc(MFunc f, MValue[] args, int nargout)
+    {
+        EnterCall();
+        try
+        {
+            CheckDeadline();
+            return CallFuncCore(f, args, nargout);
+        }
+        finally { LeaveCall(); }
+    }
+
+    MValue[] CallFuncCore(MFunc f, MValue[] args, int nargout)
     {
         if (f.Anon == null) return CallNamed(f.Name!, args, nargout);
         var an = f.Anon;
@@ -930,6 +960,17 @@ public sealed partial class Interp
     }
 
     public MValue[] CallUser(FuncDef f, MValue[] args, int nargout)
+    {
+        EnterCall();
+        try
+        {
+            CheckDeadline();
+            return CallUserCore(f, args, nargout);
+        }
+        finally { LeaveCall(); }
+    }
+
+    MValue[] CallUserCore(FuncDef f, MValue[] args, int nargout)
     {
         int np = f.Params.Count;
         bool va = f.HasVarargin;
@@ -989,7 +1030,9 @@ public sealed partial class Interp
     string? FindFile(string name)
     {
         if (name.Contains('.') || name.Length == 0) return null;
-        foreach (var dir in SearchPaths.Prepend(Directory.GetCurrentDirectory()))
+        // Without host access: a plain name, only in the folders the host listed.
+        if (!AllowHostAccess && name.AsSpan().IndexOfAny('/', '\\', ':') >= 0) return null;
+        foreach (var dir in AllowHostAccess ? SearchPaths.Prepend(Directory.GetCurrentDirectory()) : SearchPaths)
         {
             var p = Path.Combine(dir, name + ".m");
             if (File.Exists(p)) return p;

@@ -152,7 +152,7 @@ public static class SystemFns
             if (kind == "var") return Num(isVar ? 1 : 0);
             if (isVar) return Num(1);
             if (kind == "builtin") return Num(it.Builtins.ContainsKey(n) ? 5 : 0);
-            if (kind == "file" || kind == "")
+            if ((kind == "file" || kind == "") && it.AllowHostAccess)
             {
                 if (File.Exists(n)) return Num(2);
                 if (Directory.Exists(n)) return Num(7);
@@ -185,8 +185,8 @@ public static class SystemFns
         r.V("pause", (it, a) => { if (a.Length > 0 && D(a[0]) > 0 && D(a[0]) < 0.25) Thread.Sleep((int)(D(a[0]) * 1000)); });
         r.V("drawnow", (it, a) => { });
         r.V("who", (it, a) => { foreach (var k in it.CurrentScope.Vars.Keys.OrderBy(k => k)) it.Out.Write(k + "\n"); });
-        r.V("exit", (it, a) => throw new ExitException(a.Length > 0 ? I(a[0]) : 0));
-        r.V("quit", (it, a) => throw new ExitException(a.Length > 0 ? I(a[0]) : 0));
+        r.V("exit", (it, a) => { it.DemandHostAccess("exit"); throw new ExitException(a.Length > 0 ? I(a[0]) : 0); });
+        r.V("quit", (it, a) => { it.DemandHostAccess("quit"); throw new ExitException(a.Length > 0 ? I(a[0]) : 0); });
 
         // ---- timing
         r.FI("tic", (it, a) => { it.LastTic = Clock.Elapsed.TotalSeconds; return Num(it.LastTic); });
@@ -248,14 +248,14 @@ public static class SystemFns
             }
             return None;
         });
-        r.V("run", (it, a) => RunScript(it, S(a[0])));
-        r.V("source", (it, a) => RunScript(it, S(a[0])));
-        r.V("addpath", (it, a) => { foreach (var x in a) if (IsStr(x)) it.SearchPaths.Add(S(x)); });
-        r.V("rmpath", (it, a) => { foreach (var x in a) it.SearchPaths.Remove(S(x)); });
+        r.V("run", (it, a) => { it.DemandHostAccess("run"); RunScript(it, S(a[0])); });
+        r.V("source", (it, a) => { it.DemandHostAccess("source"); RunScript(it, S(a[0])); });
+        r.V("addpath", (it, a) => { it.DemandHostAccess("addpath"); foreach (var x in a) if (IsStr(x)) it.SearchPaths.Add(S(x)); });
+        r.V("rmpath", (it, a) => { it.DemandHostAccess("rmpath"); foreach (var x in a) it.SearchPaths.Remove(S(x)); });
         r.F("genpath", a => a[0]);
-        r.F("pwd", _ => Mat.Str(Directory.GetCurrentDirectory()));
-        r.V("cd", (it, a) => { if (a.Length > 0) Directory.SetCurrentDirectory(S(a[0])); });
-        r.F("getenv", a => Mat.Str(Environment.GetEnvironmentVariable(S(a[0])) ?? ""));
+        r.FI("pwd", (it, _) => { it.DemandHostAccess("pwd"); return Mat.Str(Directory.GetCurrentDirectory()); });
+        r.V("cd", (it, a) => { it.DemandHostAccess("cd"); if (a.Length > 0) Directory.SetCurrentDirectory(S(a[0])); });
+        r.FI("getenv", (it, a) => { it.DemandHostAccess("getenv"); return Mat.Str(Environment.GetEnvironmentVariable(S(a[0])) ?? ""); });
         r.F("ispc", _ => Bool(OperatingSystem.IsWindows()));
         r.F("isunix", _ => Bool(!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()));
         r.F("ismac", _ => Bool(OperatingSystem.IsMacOS()));

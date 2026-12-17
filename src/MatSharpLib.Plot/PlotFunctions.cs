@@ -114,10 +114,11 @@ public static class PlotFunctions
         r.N("quiver", (_, a, n) => One(Num(s.HandleFor(QuiverFn(s, a)))));
 
         // ---- output
-        r.V("saveas", (_, a) => SaveAs(s, a[0], Specs.Text(a[1]), null));
-        r.V("exportgraphics", (_, a) => SaveAs(s, a[0], Specs.Text(a[1]), ResolutionOpt(a)));
-        r.V("print", (_, a) =>
+        r.V("saveas", (it, a) => { it.DemandHostAccess("saveas"); SaveAs(s, a[0], Specs.Text(a[1]), null); });
+        r.V("exportgraphics", (it, a) => { it.DemandHostAccess("exportgraphics"); SaveAs(s, a[0], Specs.Text(a[1]), ResolutionOpt(a)); });
+        r.V("print", (it, a) =>
         {
+            it.DemandHostAccess("print");
             object target = a.Length > 0 && a[0] is Mat { IsChar: false } ? a[0] : Num(s.Gcf().Number);
             var rest = a.Where(x => Specs.IsText(x)).Select(Specs.Text).ToList();
             string? file = rest.FirstOrDefault(x => !x.StartsWith('-'));

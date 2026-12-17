@@ -118,6 +118,21 @@ engine.SetVariable("k", 3.0);
 Console.WriteLine(engine.CaptureOutput("disp(sum(y) * k)"));
 ```
 
+### Running scripts you do not fully trust
+
+Both limits are off by default. `MatSharp.Interpreter` `0.1.1-net11-preview.11` and newer:
+
+```csharp
+engine.Interp.AllowHostAccess = false;                   // no getenv, pwd, cd, run, source, addpath, rmpath, exit
+engine.Interp.SearchPaths.Add(scriptsFolder);            // the only place .m files are found, by plain name
+engine.Interp.CallTimeLimit = TimeSpan.FromSeconds(2);   // for each call from the host
+```
+
+A restricted function throws `MatException` (`MatSharp:restricted`); `savefig`-like functions of `MatSharp.Plot`
+(`saveas`, `exportgraphics`, `print`) are refused too (preview.7). A call over the time limit throws
+`MatTimeLimitException`, which the script cannot catch. The time is checked between statements and loop iterations, so
+one long vectorised operation is not interrupted. Memory is not limited: for hostile code, run it in a separate process.
+
 The supported language and libraries are in [README.md](README.md#what-works). Thread-safety: one engine per thread at a time, but
 three process-wide statics still leak between engines (see [OPENPOINTS.md](OPENPOINTS.md), M-1).
 

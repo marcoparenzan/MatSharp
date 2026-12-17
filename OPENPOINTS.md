@@ -25,3 +25,10 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 
 - Interrupting a running script (cancellation token into the interpreter) is not possible yet; the adapter does not claim `LanguageCapabilities.Cancellation`.
 
+## Script limits (2026-12-17)
+
+- `AllowHostAccess` and `CallTimeLimit` cover the interpreter and the plot export functions. Not covered: memory
+  (a large `zeros` still allocates), one long vectorised operation, builtins that a host or a future plug-in registers
+  without calling `DemandHostAccess`, and process isolation.
+- Found while testing, older than this change: a `for` over more steps than a 32 bit integer holds (`for i = 1:1e12`)
+  runs no iteration, without an error.
