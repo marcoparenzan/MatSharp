@@ -141,4 +141,6 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 - [ ] Circuit simulator functions on the MathemaSharp circuits library [8, 15, 19, 38, 51, 124]; `stairs` [129]; Clarke and Park [132]; photovoltaic functions [134].
 - [ ] `audioread`, `audiowrite`, `sound` [109], `hann`, `hamming`, `blackman` [111], `spectrogram` [112], `fir1`, `tf2sos`, `sosfilt` [115].
 
-New plot functions wait for M-5.
+- [x] `schematic` [1]: circuit diagrams drawn by PlotSharp, shown in the notebook as SVG: 2026-12-20.
+
+New chart functions wait for M-5; schematics do not, NDSharp.Plot has nothing similar.

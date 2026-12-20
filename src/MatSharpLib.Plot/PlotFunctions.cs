@@ -113,6 +113,8 @@ public static class PlotFunctions
         r.N("contourf", (_, a, n) => One(Num(s.HandleFor(Contour(s, a, filled: true)))));
         r.N("quiver", (_, a, n) => One(Num(s.HandleFor(QuiverFn(s, a)))));
 
+        SchematicFunction.Register(r, s);
+
         // ---- output
         r.V("saveas", (it, a) => { it.DemandHostAccess("saveas"); SaveAs(s, a[0], Specs.Text(a[1]), null); });
         r.V("exportgraphics", (it, a) => { it.DemandHostAccess("exportgraphics"); SaveAs(s, a[0], Specs.Text(a[1]), ResolutionOpt(a)); });

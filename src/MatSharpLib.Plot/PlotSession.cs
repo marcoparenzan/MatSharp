@@ -25,6 +25,14 @@ public sealed class PlotSession
     /// <summary>Called by <see cref="FlushFigures"/> with the figure number and its PNG.</summary>
     public Action<int, byte[]>? Sink { get; set; }
 
+    /// <summary>Called with the SVG of a schematic as soon as it is drawn. Without it, the drawings wait in <see cref="Schematics"/>.</summary>
+    public Action<string>? SchematicSink { get; set; }
+
+    /// <summary>The schematics drawn while no <see cref="SchematicSink"/> was set.</summary>
+    public List<string> Schematics { get; } = new();
+
+    internal void Show(string svg) { if (SchematicSink is { } show) show(svg); else Schematics.Add(svg); }
+
     /// <summary>Default colormap name (MATLAB's parula has no counterpart in NDSharp; viridis is the closest).</summary>
     public string Colormap { get; set; } = "viridis";
 

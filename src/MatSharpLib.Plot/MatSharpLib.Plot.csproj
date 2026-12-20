@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MatSharpLib\MatSharpLib.csproj" />
+    <PackageReference Include="PlotSharp" Version="0.1.1-net11-preview.5" />
     <PackageReference Include="NDSharp.Plot" Version="2.6.3-net11-preview.5" />
   </ItemGroup>
 </Project>

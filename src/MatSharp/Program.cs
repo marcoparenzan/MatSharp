@@ -47,7 +47,7 @@ static class Host
         Console.WriteLine("  matsharp run <file.m>     run a script");
         Console.WriteLine("  matsharp -e \"<code>\"      run code");
         Console.WriteLine("  matsharp [repl]           interactive session (type 'exit' to leave)");
-        Console.WriteLine("  --figures <dir>           write open figures to <dir>/figure<N>.png when the program ends");
+        Console.WriteLine("  --figures <dir>           write open figures to <dir>/figure<N>.png, and schematics to schematic<N>.svg, when the program ends");
         Console.WriteLine("  matsharp --version        print the version");
     }
 
@@ -62,10 +62,10 @@ static class Host
     static void SaveFigures(PlotSession plots)
     {
         int open = plots.Figures.Count(f => f.Axes.Count > 0);
-        if (open == 0) return;
+        if (open + plots.Schematics.Count == 0) return;
         if (figuresDir == null)
         {
-            Console.Error.WriteLine($"({open} figure(s) were created but not saved; use --figures <dir> or saveas)");
+            Console.Error.WriteLine($"({open + plots.Schematics.Count} figure(s) were created but not saved; use --figures <dir> or saveas)");
             return;
         }
         Directory.CreateDirectory(figuresDir);
@@ -76,6 +76,12 @@ static class Host
             Console.Error.WriteLine($"wrote {path}");
         };
         plots.FlushFigures(close: false);
+        for (int k = 0; k < plots.Schematics.Count; k++)
+        {
+            var path = Path.Combine(figuresDir, $"schematic{k + 1}.svg");
+            File.WriteAllText(path, plots.Schematics[k]);
+            Console.Error.WriteLine($"wrote {path}");
+        }
     }
 
     static int Execute(Action<MatEngine, PlotSession> body)

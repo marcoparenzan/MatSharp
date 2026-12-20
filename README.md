@@ -28,7 +28,7 @@ src/MatSharp.slnx
 │   ├── Builtins/          ~360 functions (core, math, reductions, linalg, strings, cells/structs, system)
 │   └── MatEngine.cs       public embedding facade
 ├── MatSharpLib.NDSharp/   bridge to the NDSharp package: Mat ⇄ NDArray, fft family, general eig, roots, poly
-├── MatSharpLib.Plot/      MATLAB graphics on NDSharp.Plot: figure, plot, hold, subplot, contourf, quiver, imagesc, colorbar, saveas…
+├── MatSharpLib.Plot/      MATLAB graphics on NDSharp.Plot, circuit schematics on PlotSharp: figure, plot, hold, subplot, contourf, quiver, imagesc, colorbar, saveas…
 ├── MatSharp/              console host / .NET global tool: `matsharp run file.m`, `matsharp -e`, REPL, `--figures <dir>`
 └── MatSharpLib.Tests/     xUnit: lexer, language semantics, bridge, plotting (pixel checks) and the Navier-Stokes benchmark
 samples/navierstokes/      cavity.m (port of NavierStokes.Core/CavitySolver.cs), ns_selftest.m (Ghia check), ns_plots.m (3 figures)
@@ -110,7 +110,9 @@ with the same acceptance thresholds as `NavierStokes.Cli/SelfTest.cs`:
 Supported: `figure subplot plot semilogx/y loglog scatter bar histogram fill text hold legend xlabel ylabel title grid box axis xlim ylim
 imagesc image imshow contour contourf quiver colorbar colormap caxis sgtitle set saveas print exportgraphics close clf cla`,
 LineSpecs (`'r--o'`), Name/Value pairs (`'LineWidth', 2`), command syntax (`hold on`, `axis equal`), MATLAB's default colour order.
-Output is **PNG only** (NDSharp.Plot renders through SkiaSharp). Not yet: `surf/mesh/plot3`, `errorbar`, `area`, `streamslice`, grouped `bar`.
+`schematic({'battery 0,3 0,0 E'; 'resistor 0,3 3,3 R_1'; ...})` draws a circuit as SVG with PlotSharp; the parts are listed in
+[PlotSharp's USAGE](../PlotSharp/USAGE.md#circuit-diagrams).
+Figures are **PNG only** (NDSharp.Plot renders through SkiaSharp). Not yet: `surf/mesh/plot3`, `errorbar`, `area`, `streamslice`, grouped `bar`.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design decisions and [ROADMAP.md](ROADMAP.md) for what comes next.
 

@@ -11,7 +11,8 @@ namespace MatSharp.JupyterSharp.Kernel;
 /// <summary>
 /// Runs MATLAB/Octave cells on MatSharp's own interpreter (<see cref="MatEngine"/>). One engine per notebook session, so the workspace
 /// (variables, functions) persists across cells. What a statement without a semicolon prints goes to the cell's text output;
-/// every figure left open at the end of the cell is rendered to PNG and sent as an inline image (the "inline backend").
+/// every figure left open at the end of the cell is rendered to PNG and sent as an inline image (the "inline backend");
+/// a schematic is sent as SVG where it is drawn.
 /// </summary>
 public sealed class MatSharpKernel : IKernel
 {
@@ -28,6 +29,12 @@ public sealed class MatSharpKernel : IKernel
         NDSharpFunctions.Register(_engine);
         _plots = PlotFunctions.Register(_engine);
         _plots.Sink = (_, png) => _sink?.WriteImage("image/png", png);
+        _plots.SchematicSink = svg =>
+        {
+            if (_sink is null) return;
+            Flush(_sink);               // what was printed before the drawing stays before it
+            _sink.WriteHtml(svg);
+        };
     }
 
     public Task ExecuteAsync(string code, IKernelOutputSink sink, CancellationToken cancellationToken)

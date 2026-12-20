@@ -64,6 +64,16 @@ public class KernelTests
     }
 
     [Fact]
+    public async Task ASchematicIsShownAsSvgBetweenTheTextAroundIt()
+    {
+        var k = new MatSharpKernel(); var s = new Sink();
+        await Run(k, s, "disp('before'); schematic({'battery 0,2 0,0 E', 'resistor 0,2 0,0 R_1'}(1)); disp('after');");
+        var text = s.Text.ToString();
+        Assert.InRange(text.IndexOf("<svg"), text.IndexOf("before"), text.IndexOf("after"));
+        Assert.Empty(s.Images);
+    }
+
+    [Fact]
     public async Task ExitEndsTheCellNotTheSession()
     {
         var k = new MatSharpKernel(); var s = new Sink();

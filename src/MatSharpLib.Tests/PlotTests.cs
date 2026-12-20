@@ -23,6 +23,20 @@ public class PlotTests
         }
     }
 
+    [Fact]
+    public void SchematicGivesTheSvgOrShowsIt()
+    {
+        var rig = new Rig();
+        rig.Run("parts = {'battery 0,2 0,0 E = 12 V'; '% a comment'; 'resistor 0,2 2,2 R_1'}; svg = schematic(parts, 'Title');");
+        Assert.Empty(rig.Session.Schematics);
+        Assert.StartsWith("<svg", ((Mat)rig.Engine.GetVariable("svg")!).AsString());
+        rig.Run("schematic(parts); schematic(sprintf('ground 0,0\\nresistor 0,0 2,0 R'));");
+        Assert.Equal(2, rig.Session.Schematics.Count);
+        Assert.Empty(rig.Shown);
+        var e = Assert.Throws<MatException>(() => rig.Run("schematic({'ground 0,0'; 'resistr 0,0 2,0'})"));
+        Assert.Contains("line 2", e.Message);
+    }
+
     static int Count(byte[] png, Func<SKColor, bool> pred)
     {
         using var bmp = SKBitmap.Decode(png);

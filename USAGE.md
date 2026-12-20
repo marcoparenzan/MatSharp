@@ -43,14 +43,14 @@ dotnet add package MatSharp --source D:\Dev\NuGetLocalFeed --prerelease
 
 ### In notebooks
 
-There is **no MatSharp kernel yet** (roadmap M4). Until then, MATLAB code can be run from a C# cell through `MatEngine`.
+See [Notebook kernel](#notebook-kernel).
 
 ### In VS Code
 
 | What | State |
 | --- | --- |
 | **MatSharp extension** `marcoparenzan.matsharp` (in `vscode-extension/`) | Built, 0.1.0: `.msharp` language with MATLAB/Octave highlighting; Run File, Run File and Show Figures (opens what `--figures` wrote), Run Selection or Line, Start REPL, status bar version. Needs tool `0.1.1-net11-preview.5` or newer. Diagnostics, IntelliSense and a debugger are not there. |
-| Notebooks | Not available until the MatSharp kernel exists. |
+| Notebooks | With the JupyterSharp extension and the `matsharp` kernel, see [Notebook kernel](#notebook-kernel). |
 
 Without the extension, run a file from a terminal with `matsharp run file.m`.
 
@@ -98,7 +98,7 @@ fallback. Do not infer isolation for direct Interp.Exec/Call outside Run. Interp
 matsharp run <file.m>        run a script
 matsharp -e "<code>"         run code
 matsharp [repl]              interactive session ('exit' leaves)
---figures <dir>              write open figures to <dir>/figure<N>.png when the program ends
+--figures <dir>              write open figures to <dir>/figure<N>.png, and schematics to schematic<N>.svg, when the program ends
 ```
 
 ## First steps
