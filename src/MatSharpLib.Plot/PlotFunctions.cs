@@ -203,8 +203,8 @@ public static class PlotFunctions
             case "square": ax.AspectMode = "equal"; ax.AspectIsAuto = false; ax.BoxAspect = 1; break;
             case "auto": ax.AspectMode = "auto"; ax.AspectIsAuto = true; ax.BoxAspect = null; break;
             case "tight": Tight(ax); break;
-            case "ij": ax.YInverted = true; break;
-            case "xy": ax.YInverted = false; break;
+            case "ij": SetYDirection(ax, inverted: true); break;
+            case "xy": SetYDirection(ax, inverted: false); break;
             case "manual": break;
             default: throw new MatException("MATLAB:axis:unknownOption", $"Unknown axis option '{Specs.Text(a[0])}'.");
         }
@@ -583,7 +583,17 @@ public static class PlotFunctions
         var ext = im.Extent;
         ax.XLimSet = (ext.L, ext.R);
         ax.YLimSet = (ext.B, ext.T);
+        // As in MATLAB, imagesc stretches to fill the axes: x and y usually have unrelated units.
+        if (ax.AspectMode is null) ax.AspectIsAuto = true;
         return im;
+    }
+
+    // Limits that are already fixed (an image fixes its own) carry the direction, so they have to be turned too.
+    static void SetYDirection(Axes ax, bool inverted)
+    {
+        ax.YInverted = inverted;
+        if (ax.YLimSet is var (bottom, top))
+            ax.YLimSet = inverted ? (Math.Max(bottom, top), Math.Min(bottom, top)) : (Math.Min(bottom, top), Math.Max(bottom, top));
     }
 
     static ImageArtist ImShow(PlotSession s, MValue[] a)

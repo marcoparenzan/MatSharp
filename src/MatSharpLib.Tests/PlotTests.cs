@@ -102,6 +102,18 @@ public class PlotTests
         for (int i = 0; i < w.Length; i++) Assert.Equal(expected[i], w[i], 12);
     }
 
+    [Fact]
+    public void ImagescFillsTheAxesAndAxisXyPutsTheFirstRowAtTheBottom()
+    {
+        var rig = new Rig();
+        // two rows over a long x range: with equal aspect the picture would be a line a few pixels high
+        var png = rig.Png("imagesc([0 2], [0 2000], [1 1; 2 2]); axis xy");
+        using var bmp = SKBitmap.Decode(png);
+        SKColor low = bmp.GetPixel(bmp.Width / 2, bmp.Height * 3 / 4), high = bmp.GetPixel(bmp.Width / 2, bmp.Height / 4);
+        Assert.True(high.Red > 200 && high.Green > 200, $"the larger value is on top: {high}");
+        Assert.True(low.Blue > low.Red, $"the smaller value is at the bottom: {low}");
+    }
+
     static int Count(byte[] png, Func<SKColor, bool> pred)
     {
         using var bmp = SKBitmap.Decode(png);
