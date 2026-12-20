@@ -144,6 +144,10 @@ dotnet build MatSharp.slnx -c Release
 dotnet test MatSharpLib.Tests -c Release       # 133 passed at the last gate
 ```
 
+## Data files
+
+`M = readmatrix('data.csv')` reads a delimited text file (comma, semicolon, tab or spaces) as numbers. Lines before the first one with a number are a header; a field that is not a number (text, date, empty) becomes `NaN`. No options.
+
 ## Differential equations, quadrature, roots and circuits
 
 Interpreter 0.1.1-net11-preview.13 or later.

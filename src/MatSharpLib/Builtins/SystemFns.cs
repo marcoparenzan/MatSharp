@@ -161,6 +161,12 @@ public static class SystemFns
             if (it.Builtins.ContainsKey(n)) return Num(5);
             return Num(0);
         });
+        r.FI("readmatrix", (it, a) =>
+        {
+            it.DemandHostAccess("readmatrix");
+            if (a.Length != 1) throw new MatException("MatSharp:readmatrix", "Use M = readmatrix (filename).");
+            return ReadMatrix(S(a[0], "readmatrix"));
+        });
         r.FI("isvarname", (it, a) => Bool(IsStr(a[0]) && System.Text.RegularExpressions.Regex.IsMatch(S(a[0]), @"^[A-Za-z_]\w*$")));
         r.V("clear", (it, a) =>
         {
@@ -272,6 +278,28 @@ public static class SystemFns
         if (!File.Exists(path) && File.Exists(path + ".m")) path += ".m";
         if (!File.Exists(path)) throw new MatException("MATLAB:run:FileNotFound", $"run: file '{path}' not found.");
         it.RunFile(path);
+    }
+
+    // A delimited text file as numbers: leading lines without any number are a header; a field that is not a number is NaN.
+    private static Mat ReadMatrix(string path)
+    {
+        if (!File.Exists(path)) throw new MatException("MatSharp:readmatrix", $"readmatrix: no file '{path}'.");
+        var lines = File.ReadLines(path).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+        char delimiter = lines.Count == 0 ? ',' : new[] { ',', ';', '\t' }.FirstOrDefault(lines[^1].Contains);
+        var rows = new List<double[]>();
+        foreach (var line in lines)
+        {
+            var fields = delimiter == '\0' ? line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) : line.Split(delimiter);
+            var row = fields.Select(f => double.TryParse(f.Trim().Trim('"'), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : double.NaN).ToArray();
+            if (rows.Count > 0 || row.Any(v => !double.IsNaN(v))) rows.Add(row);
+        }
+        if (rows.Count == 0) return Mat.Empty();
+        int cols = rows.Max(r => r.Length);
+        var data = new double[rows.Count * cols];
+        for (int i = 0; i < rows.Count; i++)
+            for (int j = 0; j < cols; j++) data[j * rows.Count + i] = j < rows[i].Length ? rows[i][j] : double.NaN;
+        return Mat.Matrix(rows.Count, cols, data);
     }
 }
 

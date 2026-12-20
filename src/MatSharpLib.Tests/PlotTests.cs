@@ -80,6 +80,22 @@ public class PlotTests
     }
 
     [Fact]
+    public void ReadMatrixSkipsTheHeaderAndMarksTextAsNaN()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"matsharp-{Guid.NewGuid():N}.csv").Replace('\\', '/');
+        try
+        {
+            File.WriteAllText(file, "time,power,state\n2026-01-01T00:00:00,1.5,1\n2026-01-01T01:00:00,,0\n");
+            var rig = new Rig();
+            rig.Run($"M = readmatrix('{file}'); s = size(M); p = M(1, 2); n = sum(isnan(M(:)));");
+            Assert.Equal([2.0, 3.0], ((Mat)rig.Engine.GetVariable("s")!).Re);
+            Assert.Equal(1.5, ((Mat)rig.Engine.GetVariable("p")!).Re[0]);
+            Assert.Equal(3, ((Mat)rig.Engine.GetVariable("n")!).Re[0]);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void SoundPutsAPlayerUnderTheCell()
     {
         var rig = new Rig();
