@@ -149,3 +149,4 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 New chart functions wait for M-5; schematics do not, NDSharp.Plot has nothing similar.
 
 - [ ] Plot layout: a subplot title overlaps the tick labels of the panel above it in stacked subplots (seen in the electronics course, 2026-12-20).
+- [ ] `bar` with a matrix draws one flat series instead of grouped bars (seen in the electronics course, 2026-12-20).
