@@ -20,6 +20,7 @@ public static class BuiltinRegistry
         Builtins.OctaveFns.Register(r);
         Builtins.StatisticsFunctions.Register(it);
         Builtins.ComplexFns.Register(r);
+        Builtins.ScienceFns.Register(r);
         MatSharpLib.Mathema.MathemaFunctions.Register(it);
     }
 }
