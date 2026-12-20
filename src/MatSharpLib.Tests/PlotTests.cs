@@ -52,6 +52,18 @@ public class PlotTests
         Assert.Contains("line 2", e.Message);
     }
 
+    [Theory]
+    [InlineData("plot(q)")]
+    [InlineData("plot(1:3, q, 'o-')")]
+    [InlineData("bar(q)")]
+    public void WritingIntoAnArrayAfterPlottingItDoesNotChangeTheFigure(string call)
+    {
+        const string fill = "q = zeros(1, 3); for k = 1:3, q(k) = k; end; ";
+        var kept = new Rig().Png(fill + call + ";");
+        var overwritten = new Rig().Png(fill + call + "; for k = 1:3, q(k) = 4 - k; end");
+        Assert.Equal(kept, overwritten);
+    }
+
     static int Count(byte[] png, Func<SKColor, bool> pred)
     {
         using var bmp = SKBitmap.Decode(png);

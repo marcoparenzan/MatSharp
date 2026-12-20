@@ -20,6 +20,7 @@ public static class PlotFunctions
     {
         var s = new PlotSession { Sink = onFigure };
         var r = new Reg(it);
+        var before = new Dictionary<string, BuiltinFn>(it.Builtins);
 
         // ---- figures and axes
         r.N("figure", (_, a, nout) =>
@@ -130,7 +131,23 @@ public static class PlotFunctions
             SaveAs(s, (MValue)target, file, dpi);
         });
         r.V("set", (_, a) => SetProps(s, a));
+        KeepArguments(it, before);
         return s;
+    }
+
+    // A figure keeps the arrays it is given. Marking the arguments as shared makes the interpreter copy them before the
+    // script writes into them again, so that a later assignment cannot change what was already plotted.
+    static void KeepArguments(Interp it, Dictionary<string, BuiltinFn> before)
+    {
+        foreach (var (name, fn) in it.Builtins.ToArray())
+        {
+            if (before.TryGetValue(name, out var old) && old == fn) continue;
+            it.Builtins[name] = (i, args, nargout) =>
+            {
+                foreach (var a in args) a.Shared = true;
+                return fn(i, args, nargout);
+            };
+        }
     }
 
     // ================================================================ figures / axes
