@@ -142,5 +142,6 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 - [ ] `audioread`, `audiowrite`, `sound` [14.1], `hann`, `hamming`, `blackman` [14.3], `spectrogram` [14.4], `fir1`, `tf2sos`, `sosfilt` [14.7].
 
 - [x] `schematic` [1.1]: circuit diagrams drawn by PlotSharp, shown in the notebook as SVG: 2026-12-20.
+- [ ] Subscripts in plot texts: `title`, `xlabel`, `legend` and `text` show `R_{th}` and `v_o` as typed, while MATLAB and Octave draw the subscript (found in 1.5, 2026-12-20). `schematic` already draws them.
 
 New chart functions wait for M-5; schematics do not, NDSharp.Plot has nothing similar.
