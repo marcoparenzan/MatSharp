@@ -99,19 +99,19 @@ public static class PlotFunctions
         r.N("semilogx", (_, a, n) => Plot(s, a, n, "log", null));
         r.N("semilogy", (_, a, n) => Plot(s, a, n, null, "log"));
         r.N("loglog", (_, a, n) => Plot(s, a, n, "log", "log"));
-        r.N("scatter", (_, a, n) => One(Num(s.HandleFor(ScatterFn(s, a)))));
-        r.N("bar", (_, a, n) => One(Num(s.HandleFor(Bar(s, a)))));
+        r.N("scatter", (_, a, n) => Handle(n, s.HandleFor(ScatterFn(s, a))));
+        r.N("bar", (_, a, n) => Handle(n, s.HandleFor(Bar(s, a))));
         r.N("histogram", (_, a, n) => Hist(s, a, n));
         r.N("hist", (_, a, n) => Hist(s, a, n));
-        r.N("fill", (_, a, n) => One(Num(s.HandleFor(Fill(s, a)))));
+        r.N("fill", (_, a, n) => Handle(n, s.HandleFor(Fill(s, a))));
 
         // ---- fields
-        r.N("imagesc", (_, a, n) => One(Num(s.HandleFor(ImageSc(s, a, scaled: true)))));
-        r.N("image", (_, a, n) => One(Num(s.HandleFor(ImageSc(s, a, scaled: false)))));
-        r.N("imshow", (_, a, n) => One(Num(s.HandleFor(ImShow(s, a)))));
-        r.N("contour", (_, a, n) => One(Num(s.HandleFor(Contour(s, a, filled: false)))));
-        r.N("contourf", (_, a, n) => One(Num(s.HandleFor(Contour(s, a, filled: true)))));
-        r.N("quiver", (_, a, n) => One(Num(s.HandleFor(QuiverFn(s, a)))));
+        r.N("imagesc", (_, a, n) => Handle(n, s.HandleFor(ImageSc(s, a, scaled: true))));
+        r.N("image", (_, a, n) => Handle(n, s.HandleFor(ImageSc(s, a, scaled: false))));
+        r.N("imshow", (_, a, n) => Handle(n, s.HandleFor(ImShow(s, a))));
+        r.N("contour", (_, a, n) => Handle(n, s.HandleFor(Contour(s, a, filled: false))));
+        r.N("contourf", (_, a, n) => Handle(n, s.HandleFor(Contour(s, a, filled: true))));
+        r.N("quiver", (_, a, n) => Handle(n, s.HandleFor(QuiverFn(s, a))));
 
         SchematicFunction.Register(r, s);
 
@@ -653,6 +653,9 @@ public static class PlotFunctions
             if (Specs.IsText(a[i]) && Specs.Text(a[i]).Equals("Resolution", StringComparison.OrdinalIgnoreCase)) return D(a[i + 1]);
         return null;
     }
+
+    /// <summary>A drawing function gives its handle only when asked: without a semicolon it prints nothing.</summary>
+    static MValue[] Handle(int outputs, double handle) => outputs > 0 ? One(Num(handle)) : None;
 
     static void SaveAs(PlotSession s, MValue target, string file, double? dpi)
     {

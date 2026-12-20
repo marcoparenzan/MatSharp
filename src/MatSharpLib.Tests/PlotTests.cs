@@ -23,6 +23,19 @@ public class PlotTests
         }
     }
 
+    [Theory]
+    [InlineData("fill([0 1 1], [0 0 1], 'r')")]
+    [InlineData("bar([1 2 3])")]
+    [InlineData("scatter([1 2], [3 4])")]
+    [InlineData("imagesc([1 2; 3 4])")]
+    [InlineData("contourf([1 2; 3 4])")]
+    public void DrawingWithoutASemicolonPrintsNothing(string call)
+    {
+        var engine = new MatEngine(); PlotFunctions.Register(engine);
+        Assert.Equal("", engine.CaptureOutput(call));
+        Assert.NotEqual("", engine.CaptureOutput("h = " + call));
+    }
+
     [Fact]
     public void SchematicGivesTheSvgOrShowsIt()
     {
