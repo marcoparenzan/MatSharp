@@ -147,3 +147,5 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 - [ ] Subscripts in plot texts: `title`, `xlabel`, `legend` and `text` show `R_{th}` and `v_o` as typed, while MATLAB and Octave draw the subscript (found in 1.5, 2026-12-20). `schematic` already draws them.
 
 New chart functions wait for M-5; schematics do not, NDSharp.Plot has nothing similar.
+
+- [ ] Plot layout: a subplot title overlaps the tick labels of the panel above it in stacked subplots (seen in the electronics course, 2026-12-20).
