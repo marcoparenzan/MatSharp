@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>MatSharp.Plot</PackageId>
-    <Version>0.1.1-net11-preview.9</Version>
+    <Version>0.1.1-net11-preview.10</Version>
     <Authors>Marco Parenzan</Authors>
     <Description>MATLAB plotting functions for MatSharp (figure, plot, contourf, quiver, imagesc, colorbar…) on top of NDSharp.Plot.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

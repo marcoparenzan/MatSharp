@@ -143,3 +143,21 @@ cd src
 dotnet build MatSharp.slnx -c Release
 dotnet test MatSharpLib.Tests -c Release       # 133 passed at the last gate
 ```
+
+## Differential equations, quadrature, roots and circuits
+
+Interpreter 0.1.1-net11-preview.13 or later.
+
+```matlab
+[t, y] = ode45(@(t, y) -y, [0 1], 1, odeset('RelTol', 1e-8));
+area = integral(@(x) sin(x), 0, pi);
+root = fzero(@cos, [0 2]);
+circuit = {'V1 in 0 step(0,5,0)', 'R1 in out 1k', 'C1 out 0 1u'};
+s = circuit_tran(circuit, 1e-5, 5e-3);           % s.t, s.nodes, s.v; optional 4th argument 'euler'
+d = circuit_dc(circuit);                         % d.v, d.current, d.power
+a = circuit_ac({'V1 in 0 1', 'R1 in out 1k', 'C1 out 0 1u'}, logspace(1, 5, 100));   % complex a.v
+stem(1:10, (1:10).^2)
+```
+
+`circuit_dc`, `circuit_tran` and `circuit_ac` have no MATLAB counterpart. `integral` and `fzero` call the function one point at a time.
+`ode45` has no events.
