@@ -116,6 +116,7 @@ public static class PlotFunctions
         r.N("quiver", (_, a, n) => Handle(n, s.HandleFor(QuiverFn(s, a))));
 
         SchematicFunction.Register(r, s);
+        AudioFunctions.Register(r, s);
 
         // ---- output
         r.V("saveas", (it, a) => { it.DemandHostAccess("saveas"); SaveAs(s, a[0], Specs.Text(a[1]), null); });

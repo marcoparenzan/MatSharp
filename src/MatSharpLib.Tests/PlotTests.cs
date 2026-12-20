@@ -64,6 +64,44 @@ public class PlotTests
         Assert.Equal(kept, overwritten);
     }
 
+    [Fact]
+    public void AWavFileKeepsChannelsRateAndSamples()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"matsharp-{Guid.NewGuid():N}.wav").Replace('\\', '/');
+        try
+        {
+            var rig = new Rig();
+            rig.Run($"y = [0 0.5; -0.5 -1; 0.25 2]; audiowrite('{file}', y, 8000); [z, fs] = audioread('{file}'); d = max(abs(z - min(y, 32767/32768))(:));");
+            Assert.Equal(0, ((Mat)rig.Engine.GetVariable("d")!).Re[0]);
+            Assert.Equal(8000, ((Mat)rig.Engine.GetVariable("fs")!).Re[0]);
+            Assert.Equal([3, 2], ((Mat)rig.Engine.GetVariable("z")!).Dims);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void SoundPutsAPlayerUnderTheCell()
+    {
+        var rig = new Rig();
+        rig.Run("sound([0 0.5 -0.5], 8000); soundsc([1 2 3]);");
+        Assert.Equal(2, rig.Session.Schematics.Count);
+        Assert.StartsWith("<audio controls src=\"data:audio/wav;base64,UklGR", rig.Session.Schematics[0]);
+    }
+
+    [Theory]
+    [InlineData("hann(5)", new[] { 0, 0.5, 1, 0.5, 0 })]
+    [InlineData("hamming(3)", new[] { 0.08, 1, 0.08 })]
+    [InlineData("blackman(3)", new[] { 0.0, 1, 0 })]
+    [InlineData("hann(1)", new[] { 1.0 })]
+    public void Windows(string call, double[] expected)
+    {
+        var rig = new Rig();
+        rig.Run($"w = {call};");
+        var w = ((Mat)rig.Engine.GetVariable("w")!).Re;
+        Assert.Equal(expected.Length, w.Length);
+        for (int i = 0; i < w.Length; i++) Assert.Equal(expected[i], w[i], 12);
+    }
+
     static int Count(byte[] png, Func<SKColor, bool> pred)
     {
         using var bmp = SKBitmap.Decode(png);
