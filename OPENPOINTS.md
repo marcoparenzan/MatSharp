@@ -14,7 +14,7 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 | M-4 | `matsharp` `0.1.1-net11-preview.5` is installed globally (2026-10-30). Older `.3` and `.4` packages remain in the feed. | done |
 | M-5 | New plot work must wait for the scope decision R03/R14 (which chart categories stay in NDSharp.Plot and which move to PlotSharp). | blocked on suite |
 | M-6 | Language gaps (roadmap M6): `containers.Map`, `inputParser`, `classdef`, `string` class, `try … catch ME` with `ME.stack`, `evalin/assignin`. | open |
-| M-7 | Numerics gaps (M2): complex `\`, generalized `eig(A,B)`, `svd` from NDSharp, `rand` on PCG64, `fzero`, `fminsearch`, `ode45`, `integral`. `MatSharpLib.Numbers` needs the Mathema generalisation. | open |
+| M-7 | Numerics gaps (M2): generalized `eig(A,B)`, `svd` from NDSharp, `rand` on PCG64, `fzero`, `fminsearch`, `ode45`, `integral`. `MatSharpLib.Numbers` needs the Mathema generalisation. | open |
 | M-8 | Graphics (M3): `surf/mesh/plot3`, `errorbar`, `area`, `stairs`, grouped `bar`, streamlines, SVG output. | open |
 | M-9 | Performance target: 41×41 cavity in under 5 s. Not measured since the .NET 11 move. | open |
 | M-10 | Only Windows x64 tested; the SkiaSharp natives on Linux and macOS are unverified. | open |
@@ -32,3 +32,8 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
   without calling `DemandHostAccess`, and process isolation.
 - Found while testing, older than this change: a `for` over more steps than a 32 bit integer holds (`for i = 1:1e12`)
   runs no iteration, without an error.
+
+## Complex arguments (found and fixed 2026-12-20)
+
+- **M-17, fixed.** `det`, `lu` and `rank` dropped the imaginary part of a complex matrix without an error. An audit of every built-in then found the same in about forty functions (`dot`, `conv`, `polyval`, `diag`, `triu`, `trapz`, `interp1`, `linspace`, `unique`, `int8`, `&`, `|`, …). Now each one either gives Octave's result or stops with an error. New with this: complex `\`, `/`, `inv`, `lu`, `qr`, `chol`, `svd`, `pinv`, `expm`; `filter`, `blkdiag`, `vander`, `ishermitian`, `nthargout`. The cases are in `ops/octave-diff-cases.txt`.
+- **M-18, open.** Not available with complex arguments, with an error: `mod`, `rem`, `gcd`, `atan2`, `mode`, `range`, `median`, `cov`, `sortrows`, `cummax`, `cummin`, `union`, `intersect`, `setdiff`, `ismember`, the conversions to integer (as in Octave), `polyfit` with more than one output. `null` is missing. `<` and `>` compare the real parts, as in MATLAB; Octave compares moduli.

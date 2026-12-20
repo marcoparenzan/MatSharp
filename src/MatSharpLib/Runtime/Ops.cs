@@ -119,6 +119,10 @@ public static class Ops
         return m;
     }
 
+    /// <summary>A matrix times a real number, both parts.</summary>
+    internal static Mat Scale(Mat m, double factor) =>
+        new(m.Class, (int[])m.Dims.Clone(), m.Re.Select(x => x * factor).ToArray(), m.Im?.Select(x => x * factor).ToArray());
+
     // ---- public entry points ----
     public static MValue Binary(string op, MValue av, MValue bv)
     {
@@ -192,8 +196,18 @@ public static class Ops
                     for (int j = 0; j < b.Re.Length; j++)
                         if (b.Re[j] != Math.Floor(b.Re[j]) && !double.IsInfinity(b.Re[j])) { needComplex = true; break; }
         }
-        if (needComplex) return ZipComplex(a, b, (x, y) => x == Complex.Zero && y == Complex.Zero ? Complex.One : Complex.Pow(x, y), rc);
+        if (needComplex) return ZipComplex(a, b, (x, y) => Pow(x, y), rc);
         return Zip<Raised>(a, b, rc);
+    }
+
+    /// <summary>Small whole exponents by multiplication, so that (1i)^2 is exactly -1.</summary>
+    static Complex Pow(Complex x, Complex y)
+    {
+        if (y.Imaginary != 0 || y.Real != Math.Floor(y.Real) || Math.Abs(y.Real) > 64)
+            return x == Complex.Zero && y == Complex.Zero ? Complex.One : Complex.Pow(x, y);
+        var result = Complex.One;
+        for (int k = (int)Math.Abs(y.Real); k > 0; k >>= 1, x *= x) if ((k & 1) != 0) result *= x;
+        return y.Real < 0 ? Complex.One / result : result;
     }
 
     static Mat Compare(Mat a, Mat b, string op)
@@ -220,9 +234,13 @@ public static class Ops
     static Mat Logical(Mat a, Mat b, bool and)
     {
         int[] rd;
-        var re = and ? ZipRaw<Both>(a.Re, a.Dims, b.Re, b.Dims, out rd) : ZipRaw<Either>(a.Re, a.Dims, b.Re, b.Dims, out rd);
+        double[] x = Truths(a), y = Truths(b);
+        var re = and ? ZipRaw<Both>(x, a.Dims, y, b.Dims, out rd) : ZipRaw<Either>(x, a.Dims, y, b.Dims, out rd);
         return new Mat(MClass.Logical, rd, re);
     }
+
+    /// <summary>Values that are zero exactly where the element is: a complex element is true when either part is not zero.</summary>
+    internal static double[] Truths(Mat m) => m.Im is null ? m.Re : m.Re.Select((x, k) => x != 0 || m.Im[k] != 0 ? 1.0 : 0.0).ToArray();
 
     public static MValue Unary(string op, MValue v)
     {

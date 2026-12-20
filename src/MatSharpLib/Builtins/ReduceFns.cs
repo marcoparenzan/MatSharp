@@ -322,7 +322,8 @@ public static class ReduceFns
             var x = M(a[0]); var y = M(a[1]);
             var res = new double[x.Numel + y.Numel - 1];
             for (int i = 0; i < x.Numel; i++) for (int j = 0; j < y.Numel; j++) res[i + j] += x.Re[i] * y.Re[j];
-            bool col = x.Dims[1] == 1 && x.Numel > 1;
+            var longer = x.Numel > y.Numel ? x : y;   // the longer factor gives the orientation, the second one when they are equal
+            bool col = longer.Dims[1] == 1 && longer.Numel > 1;
             return col ? Mat.Col(res) : Mat.Row(res);
         });
         r.F("interp1", a =>

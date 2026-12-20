@@ -85,7 +85,7 @@ N-d arrays, cell arrays, struct arrays, function handles. Implicit expansion (br
 
 Libraries: elementwise math, reductions along any dimension, `sort`/`unique`/`find`/set operations, `cellfun`/`arrayfun`/`structfun`,
 `regexp`/`regexprep`, C-style `sprintf`/`fprintf` (format recycling), `num2str`/`mat2str`, linear algebra
-(`\`, `inv`, `det`, `lu`, `qr`, `chol`, `svd`, `eig` incl. non-symmetric/complex, `roots`, `poly`, `norm`, `rank`, `pinv`, `expm`), `polyfit`/`interp1`, …
+(`\`, `inv`, `det`, `lu`, `qr`, `chol`, `svd`, `eig` incl. non-symmetric/complex, `roots`, `poly`, `norm`, `rank`, `pinv`, `expm`; all but `eig` without NDSharp also for complex matrices), `polyfit`/`interp1`, `filter`, …
 
 ## Validation
 

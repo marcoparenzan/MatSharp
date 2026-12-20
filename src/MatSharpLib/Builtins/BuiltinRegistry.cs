@@ -19,6 +19,7 @@ public static class BuiltinRegistry
         Builtins.SystemFns.Register(r);
         Builtins.OctaveFns.Register(r);
         Builtins.StatisticsFunctions.Register(it);
+        Builtins.ComplexFns.Register(r);
         MatSharpLib.Mathema.MathemaFunctions.Register(it);
     }
 }

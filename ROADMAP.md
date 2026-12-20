@@ -130,3 +130,15 @@ bridge (`NDSharp`, `Plot`, the future Jupyter kernel) registers functions per en
 The NDSharp/NDSharp.Plot dependencies are in better shape after the fixes made while auditing PySharp (the colormap registry is now safe to use from
 several threads); `PrintOptions.Default` in NDSharp is still a single shared object and is not used by MatSharp.
 
+## Electronics course: what it needs here (2026-12-20, planned)
+
+Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). Each item is due just before the lesson in brackets.
+
+- [x] Wrong results with complex matrices (M-17) and complex `\`, `inv`, `lu`, `qr`, `svd`, `chol` [16]: 2026-12-20. `filter` [106] came with it.
+- [ ] `ode45`, `odeset` [14]; `integral` [20]; `stem` [25]; `fzero` [37]; `eig(A,B)` [35].
+- [ ] `tf`, `zpk`, `pole`, `zero` [28], `pzmap`, `surf` [29], `residue`, `step`, `impulse`, `lsim` [30], `bode`, `unwrap`, `xline`, `yline` [31]. `tf` needs a built-in value type with operators.
+- [ ] `feedback`, `series` [68], `nyquist`, `margin` [72], `butter`, `cheby1`, `besself`, `freqs` [85], `rlocus` [99], `ss`, `place`, `lqr` [104], `c2d` [106], `freqz` [107].
+- [ ] Circuit simulator functions on the MathemaSharp circuits library [8, 15, 19, 38, 51, 124]; `stairs` [129]; Clarke and Park [132]; photovoltaic functions [134].
+- [ ] `audioread`, `audiowrite`, `sound` [109], `hann`, `hamming`, `blackman` [111], `spectrogram` [112], `fir1`, `tf2sos`, `sosfilt` [115].
+
+New plot functions wait for M-5.

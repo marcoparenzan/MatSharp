@@ -178,11 +178,19 @@ public static class CoreFns
             var x = M(a[0]); var y = M(a[1]);
             int m1 = x.Dims[0], n1 = x.Dims[1], m2 = y.Dims[0], n2 = y.Dims[1];
             var res = new double[m1 * m2 * n1 * n2];
+            var imaginary = x.Im is null && y.Im is null ? null : new double[res.Length];
             int rows = m1 * m2;
             for (int i = 0; i < m1; i++) for (int j = 0; j < n1; j++)
                 for (int p = 0; p < m2; p++) for (int q = 0; q < n2; q++)
-                    res[(j * n2 + q) * rows + i * m2 + p] = x.Re[j * m1 + i] * y.Re[q * m2 + p];
-            return new Mat(new[] { rows, n1 * n2 }, res);
+                {
+                    int at = (j * n2 + q) * rows + i * m2 + p, k = j * m1 + i, l = q * m2 + p;
+                    double xi = x.Im?[k] ?? 0, yi = y.Im?[l] ?? 0;
+                    res[at] = x.Re[k] * y.Re[l];
+                    if (imaginary is null) continue;
+                    res[at] -= xi * yi;
+                    imaginary[at] = x.Re[k] * yi + xi * y.Re[l];
+                }
+            return Ops.Normalize(new Mat(MClass.Double, new[] { rows, n1 * n2 }, res, imaginary));
         });
         r.F("sub2ind", a =>
         {

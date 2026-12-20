@@ -1,3 +1,4 @@
+using System.Numerics;
 using MatSharpLib.Interpretation;
 using MatSharpLib.Runtime;
 using static MatSharpLib.Interpretation.A;
@@ -16,21 +17,21 @@ public static class LinAlgFns
 
     public static void Register(Reg r)
     {
-        r.F("det", a => Num(LinAlg.Det(Sq(a[0], "det"))));
+        r.F("det", a => LinAlg.Det(Sq(a[0], "det")));
         r.F("inv", a => LinAlg.Inv(Sq(a[0], "inv")));
         r.F("trace", a =>
         {
             var m = Sq(a[0], "trace");
-            double s = 0; int n = m.Dims[0];
-            for (int i = 0; i < n; i++) s += m.Re[i * n + i];
-            return Num(s);
+            double s = 0, imaginary = 0; int n = m.Dims[0];
+            for (int i = 0; i < n; i++) { s += m.Re[i * n + i]; if (m.Im != null) imaginary += m.Im[i * n + i]; }
+            return m.Im == null ? Num(s) : Ops.Normalize(new Mat(m.Class == MClass.Single ? MClass.Single : MClass.Double, new[] { 1, 1 }, new[] { s }, new[] { imaginary }));
         });
         r.F("issymmetric", a =>
         {
             var m = M(a[0]);
             if (m.Dims.Length != 2 || m.Dims[0] != m.Dims[1]) return Bool(false);
             int n = m.Dims[0];
-            for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) if (m.Re[j * n + i] != m.Re[i * n + j]) return Bool(false);
+            for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) if (m.Re[j * n + i] != m.Re[i * n + j] || (m.Im != null && m.Im[j * n + i] != m.Im[i * n + j])) return Bool(false);
             return Bool(true);
         });
         r.F("norm", a => Norm(M(a[0], "norm"), a.Length > 1 ? a[1] : null));
@@ -63,14 +64,21 @@ public static class LinAlgFns
             int k = s.Length;
             double tol = Math.Max(m.Dims[0], m.Dims[1]) * (k > 0 ? s.Max() : 0) * 2.220446049250313e-16;
             // V * diag(1/s) * U'
-            var vs = new Mat(v!.Dims, (double[])v.Re.Clone());
+            var vs = new Mat(MClass.Double, v!.Dims, (double[])v.Re.Clone(), (double[]?)v.Im?.Clone());
             int n = m.Dims[1];
-            for (int j = 0; j < k; j++) for (int i = 0; i < n; i++) vs.Re[j * n + i] *= s[j] > tol ? 1 / s[j] : 0;
-            return LinAlg.MatMul(vs, (Mat)Ops.Transpose(u!, false));
+            for (int j = 0; j < k; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    double w = s[j] > tol ? 1 / s[j] : 0;
+                    vs.Re[j * n + i] *= w;
+                    if (vs.Im != null) vs.Im[j * n + i] *= w;
+                }
+            return LinAlg.MatMul(vs, (Mat)Ops.Transpose(u!, true));
         });
         r.N("eig", (it, a, nout) =>
         {
             var m = Sq(a[0], "eig");
+            if (m.Im != null) throw new MatException("MATLAB:eig:nonsymmetric", "eig: only real symmetric matrices are supported without the NDSharp package.");
             int n = m.Dims[0];
             bool sym = true;
             for (int i = 0; i < n && sym; i++) for (int j = 0; j < i; j++) if (Math.Abs(m.Re[j * n + i] - m.Re[i * n + j]) > 1e-12 * (1 + Math.Abs(m.Re[j * n + i]))) { sym = false; break; }
@@ -85,6 +93,7 @@ public static class LinAlgFns
         {
             var m = Sq(a[0], "lu");
             int n = m.Dims[0];
+            if (m.Im != null) return ComplexLu(m, nout);
             var f = LinAlg.Lu(m.Re, n);
             var L = new double[n * n]; var U = new double[n * n]; var P = new double[n * n];
             for (int j = 0; j < n; j++)
@@ -106,6 +115,11 @@ public static class LinAlgFns
             int rows = m.Dims[0], cols = m.Dims[1];
             // qr(A, 0) and qr(A, "econ") give the economy form
             bool economy = a.Length > 1 && (a[1] is Mat { IsChar: true } s ? s.AsString() == "econ" : a[1].Numel == 1 && M(a[1]).Re[0] == 0);
+            if (m.Im != null)
+            {
+                var (complexQ, complexR) = LinAlg.ComplexQr(m, economy && rows > cols, nout > 1);
+                return complexQ is null ? One(complexR) : new MValue[] { complexQ, complexR };
+            }
             var (q, r, qColumns, rRows) = LinAlg.Qr(m.Re, rows, cols, economy && rows > cols, nout > 1);
             var R = new Mat(new[] { rRows, cols }, r);
             return q is null ? One(R) : new MValue[] { new Mat(new[] { rows, qColumns }, q), R };
@@ -114,6 +128,7 @@ public static class LinAlgFns
         {
             var m = Sq(a[0], "chol");
             int n = m.Dims[0];
+            if (m.Im != null) return ComplexChol(m, nout);
             var R = new double[n * n];
             for (int j = 0; j < n; j++)
             {
@@ -137,19 +152,68 @@ public static class LinAlgFns
         r.F("expm", a => Expm(Sq(a[0], "expm")));
     }
 
+    static MValue[] ComplexLu(Mat m, int nout)
+    {
+        int n = m.Dims[0];
+        var (lu, permutation) = LinAlg.ComplexLu(m);
+        if (nout <= 1) return One(lu);
+        var dims = new[] { n, n };
+        double[] packedIm = lu.Im ?? new double[n * n], lr = new double[n * n], li = new double[n * n], ur = new double[n * n], ui = new double[n * n], p = new double[n * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                int at = j * n + i;
+                if (i > j) { lr[at] = lu.Re[at]; li[at] = packedIm[at]; }
+                else { ur[at] = lu.Re[at]; ui[at] = packedIm[at]; }
+                if (i == j) lr[at] = 1;
+            }
+        for (int i = 0; i < n; i++) p[permutation[i] * n + i] = 1;
+        Mat L = Ops.Normalize(new Mat(lu.Class, dims, lr, li)), U = Ops.Normalize(new Mat(lu.Class, dims, ur, ui)), P = new Mat(dims, p);
+        return nout == 2 ? new MValue[] { LinAlg.MatMul((Mat)Ops.Transpose(P, false), L), U } : new MValue[] { L, U, P };
+    }
+
+    /// <summary>R with Rᴴ·R = A for a Hermitian positive definite matrix, from its upper triangle.</summary>
+    static MValue[] ComplexChol(Mat m, int nout)
+    {
+        int n = m.Dims[0];
+        var a = LinAlg.ComplexRows<double>(m);
+        var r = new Complex<double>[n * n];
+        for (int j = 0; j < n; j++)
+        {
+            double s = a[j * n + j].Real;
+            for (int k = 0; k < j; k++) s -= r[k * n + j].Real * r[k * n + j].Real + r[k * n + j].Imaginary * r[k * n + j].Imaginary;
+            if (!(s > 0) || a[j * n + j].Imaginary != 0)
+            {
+                if (nout > 1) return new MValue[] { Mat.Empty(), Num(j + 1) };
+                throw new MatException("MATLAB:posdef", "Matrix must be positive definite.");
+            }
+            double d = Math.Sqrt(s);
+            r[j * n + j] = new(d, 0);
+            for (int i = j + 1; i < n; i++)
+            {
+                var t = a[j * n + i];
+                for (int k = 0; k < j; k++) t -= new Complex<double>(r[k * n + j].Real, -r[k * n + j].Imaginary) * r[k * n + i];
+                r[j * n + i] = new(t.Real / d, t.Imaginary / d);
+            }
+        }
+        var R = LinAlg.FromComplexRows(r, n, n);
+        return nout > 1 ? new MValue[] { R, Num(0) } : One(R);
+    }
+
     /// <summary>Matrix exponential by scaling and squaring with a Taylor series.</summary>
     internal static Mat Expm(Mat m)
     {
         int n = m.Dims[0];
-        double nrm = Math.Max(1e-300, m.Re.Max(Math.Abs));
+        if (n == 0) return m;
+        double nrm = Math.Max(1e-300, Math.Max(m.Re.Max(Math.Abs), m.Im?.Max(Math.Abs) ?? 0));
         int sq = Math.Max(0, (int)Math.Ceiling(Math.Log2(nrm * n)) + 1);
-        var A0 = new Mat(m.Dims, m.Re.Select(x => x / Math.Pow(2, sq)).ToArray());
+        var A0 = Ops.Scale(m, 1 / Math.Pow(2, sq));
         Mat term = LinAlg.Identity(n), sum = LinAlg.Identity(n);
         for (int k = 1; k < 30; k++)
         {
             term = LinAlg.MatMul(term, A0);
-            term = new Mat(term.Dims, term.Re.Select(x => x / k).ToArray());
-            sum = new Mat(sum.Dims, sum.Re.Zip(term.Re, (p, q) => p + q).ToArray());
+            term = Ops.Scale(term, 1.0 / k);
+            sum = (Mat)Ops.Binary("+", sum, term);
         }
         for (int i = 0; i < sq; i++) sum = LinAlg.MatMul(sum, sum);
         return sum;
@@ -182,6 +246,7 @@ public static class LinAlgFns
     public static (Mat? U, double[] S, Mat? V) Svd(Mat a, bool vectors)
     {
         int m = a.Dims[0], n = a.Dims[1];
+        if (a.Im != null) return ComplexSvd(a, vectors);
         if (m < n)
         {
             var (ut, st, vt) = Svd((Mat)Ops.Transpose(a, false), vectors);
@@ -238,6 +303,17 @@ public static class LinAlgFns
             for (int i = 0; i < n; i++) Vo[k * n + i] = V[j * n + i];
         }
         return (new Mat(new[] { m, n }, Uo), sorted, new Mat(new[] { n, n }, Vo));
+    }
+
+    static (Mat? U, double[] S, Mat? V) ComplexSvd(Mat a, bool vectors)
+    {
+        int m = a.Dims[0], n = a.Dims[1];
+        bool wide = m < n;                       // aᴴ = U·S·Vᴴ gives a = V·S·Uᴴ
+        int rows = Math.Max(m, n), columns = Math.Min(m, n);
+        var (u, s, v) = MathemaSharp.LinearAlgebra.ComplexLinearAlgebra.ThinSvd<double>(LinAlg.ComplexRows<double>(a, adjoint: wide), rows, columns);
+        if (!vectors) return (null, s, null);
+        Mat left = LinAlg.FromComplexRows(u, rows, columns), right = LinAlg.FromComplexRows(v, columns, columns);
+        return wide ? (right, s, left) : (left, s, right);
     }
 
     // cyclic Jacobi for symmetric matrices; eigenvalues ascending, eigenvectors as columns

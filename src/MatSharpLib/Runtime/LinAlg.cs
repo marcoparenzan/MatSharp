@@ -109,12 +109,12 @@ public static class LinAlg
     public static Mat LDivide(Mat a, Mat b)
     {
         Need2D(a); Need2D(b);
-        if (a.Im != null || b.Im != null) throw new MatException("MATLAB:UndefinedFunction", "Complex linear solves are not supported yet.");
         int m = a.Dims[0], n = a.Dims[1];
         if (b.Dims[0] != m)
             throw new MatException("MATLAB:dimagree", "Matrix dimensions must agree.");
         int nrhs = b.Dims[1];
         bool single = IsSingle(a, b);
+        if (a.Im != null || b.Im != null) return single ? ComplexDivide<float>(a, b, m, n, nrhs) : ComplexDivide<double>(a, b, m, n, nrhs);
         var x = single ? Divide<float>(a.Re, m, n, b.Re, nrhs) : Divide<double>(a.Re, m, n, b.Re, nrhs);
         return new Mat(single ? MClass.Single : MClass.Double, new[] { n, nrhs }, x);
     }
@@ -141,9 +141,9 @@ public static class LinAlg
     {
         Need2D(a);
         if (a.Dims[0] != a.Dims[1]) throw new MatException("MATLAB:square", "Argument must be a square matrix.");
-        if (a.Im != null) throw new MatException("MATLAB:UndefinedFunction", "Complex inverse is not supported yet.");
         int n = a.Dims[0];
         bool single = a.Class == MClass.Single;
+        if (a.Im != null) return single ? ComplexInverse<float>(a, n) : ComplexInverse<double>(a, n);
         var rc = single ? MClass.Single : MClass.Double;
         return new Mat(rc, new[] { n, n }, single ? Inverse<float>(a.Re, n) : Inverse<double>(a.Re, n));
     }
@@ -164,16 +164,116 @@ public static class LinAlg
         return Columns(identity, n, n);
     }
 
-    public static double Det(Mat a)
+    public static Mat Det(Mat a)
     {
         Need2D(a);
         if (a.Dims[0] != a.Dims[1]) throw new MatException("MATLAB:square", "Matrix must be square.");
         int n = a.Dims[0];
-        if (n == 0) return 1;
+        if (a.Im != null) return a.Class == MClass.Single ? ComplexDet<float>(a, n) : ComplexDet<double>(a, n);
+        if (n == 0) return Mat.Scalar(1);
         var f = Lu(a.Re, n);
         double d = f.Sign;
         for (int i = 0; i < n; i++) d *= f.LU[i * n + i];
-        return d;
+        return Mat.Scalar(d);
+    }
+
+    // ---- complex matrices (MathemaSharp.LinearAlgebra.ComplexLinearAlgebra) ----
+
+    /// <summary>A matrix by rows, for the shared factorisations; <paramref name="adjoint"/> gives its conjugate transpose instead.</summary>
+    internal static Complex<T>[] ComplexRows<T>(Mat a, bool adjoint = false) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        int m = a.Dims[0], n = a.Dims[1];
+        var rows = new Complex<T>[m * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < m; i++)
+            {
+                T re = T.CreateTruncating(a.Re[j * m + i]), im = a.Im is null ? T.Zero : T.CreateTruncating(a.Im[j * m + i]);
+                if (adjoint) rows[j * m + i] = new(re, -im); else rows[i * n + j] = new(re, im);
+            }
+        return rows;
+    }
+
+    internal static Mat FromComplexRows<T>(Complex<T>[] rows, int m, int n) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        double[] re = new double[m * n], im = new double[m * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < m; i++)
+            {
+                re[j * m + i] = double.CreateTruncating(rows[i * n + j].Real);
+                im[j * m + i] = double.CreateTruncating(rows[i * n + j].Imaginary);
+            }
+        return Ops.Normalize(new Mat(typeof(T) == typeof(float) ? MClass.Single : MClass.Double, new[] { m, n }, re, im));
+    }
+
+    static Mat ComplexDivide<T>(Mat a, Mat b, int m, int n, int nrhs) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var right = ComplexRows<T>(b);
+        var left = ComplexRows<T>(a);
+        if (m != n) return FromComplexRows(ComplexLinearAlgebra.LeastSquares<T>(left, m, n, right, nrhs), n, nrhs);
+        var pivots = new int[n];
+        if (ComplexLinearAlgebra.Lu<T>(left, n, pivots)) Ops.EmitWarning("Matrix is singular to working precision.");
+        ComplexLinearAlgebra.LuSolve<T>(left, n, pivots, right, nrhs);
+        return FromComplexRows(right, n, nrhs);
+    }
+
+    static Mat ComplexInverse<T>(Mat a, int n) where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+    {
+        var lu = ComplexRows<T>(a);
+        var pivots = new int[n];
+        if (ComplexLinearAlgebra.Lu<T>(lu, n, pivots))
+        {
+            Ops.EmitWarning("Matrix is singular to working precision.");
+            if (Enumerable.Range(0, n).Any(i => lu[i * n + i] == Complex<T>.Zero))
+            {
+                var infinite = new double[n * n];
+                Array.Fill(infinite, double.PositiveInfinity);
+                return new Mat(typeof(T) == typeof(float) ? MClass.Single : MClass.Double, new[] { n, n }, infinite);
+            }
+        }
+        var identity = new Complex<T>[n * n];
+        for (int i = 0; i < n; i++) identity[i * n + i] = Complex<T>.One;
+        ComplexLinearAlgebra.LuSolve<T>(lu, n, pivots, identity, n);
+        return FromComplexRows(identity, n, n);
+    }
+
+    static Mat ComplexDet<T>(Mat a, int n) where T : IFloatingPointIeee754<T>, IMinMaxValue<T> =>
+        FromComplexRows(new[] { ComplexLinearAlgebra.Determinant<T>(ComplexRows<T>(a), n) }, 1, 1);
+
+    /// <summary>The packed LU of a complex square matrix, and the row of the matrix that each row of the factorisation is.</summary>
+    public static (Mat LU, int[] Permutation) ComplexLu(Mat a)
+    {
+        return a.Class == MClass.Single ? Factor<float>() : Factor<double>();
+        (Mat, int[]) Factor<T>() where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+        {
+            int n = a.Dims[0];
+            var lu = ComplexRows<T>(a);
+            var pivots = new int[n];
+            ComplexLinearAlgebra.Lu<T>(lu, n, pivots);
+            var permutation = Enumerable.Range(0, n).ToArray();
+            for (int k = 0; k < n; k++) (permutation[k], permutation[pivots[k]]) = (permutation[pivots[k]], permutation[k]);
+            return (FromComplexRows(lu, n, n), permutation);
+        }
+    }
+
+    /// <summary>Q (null without <paramref name="withQ"/>) and R of a complex matrix; <paramref name="economy"/> as in <see cref="Qr"/>.</summary>
+    public static (Mat? Q, Mat R) ComplexQr(Mat a, bool economy, bool withQ)
+    {
+        return a.Class == MClass.Single ? Factor<float>() : Factor<double>();
+        (Mat?, Mat) Factor<T>() where T : IFloatingPointIeee754<T>, IMinMaxValue<T>
+        {
+            int m = a.Dims[0], n = a.Dims[1], k = economy ? Math.Min(m, n) : m;
+            var qr = ComplexRows<T>(a);
+            var tau = new Complex<T>[Math.Min(m, n)];
+            ComplexLinearAlgebra.QrFactor<T>(qr, m, n, tau);
+            var r = new Complex<T>[k * n];
+            for (int i = 0; i < Math.Min(k, n); i++)
+                for (int j = i; j < n; j++) r[i * n + j] = qr[i * n + j];
+            if (!withQ) return (null, FromComplexRows(r, k, n));
+            var q = new Complex<T>[m * k];
+            for (int i = 0; i < k; i++) q[i * k + i] = Complex<T>.One;
+            ComplexLinearAlgebra.ApplyQ<T>(qr, m, n, tau, q, k, conjugateTranspose: false);
+            return (FromComplexRows(q, m, k), FromComplexRows(r, k, n));
+        }
     }
 
     /// <summary>Q and R of a by columns; <paramref name="economy"/> keeps min(m, n) columns of Q and rows of R.</summary>
@@ -220,7 +320,7 @@ public static class LinAlg
             if (b.Dims[0] != b.Dims[1]) throw new MatException("MATLAB:square", "For x^y, at least one argument must be scalar. Use POWER (.^) for elementwise power.");
             // s^A = expm (log (s) * A)
             double ls = Math.Log(a.Re[0]);
-            return Builtins.LinAlgFns.Expm(new Mat(b.Dims, b.Re.Select(x => x * ls).ToArray()));
+            return Builtins.LinAlgFns.Expm(Ops.Scale(b, ls));
         }
         throw new MatException("MATLAB:UndefinedFunction", "For x^y, at least one argument must be scalar. Use POWER (.^) for elementwise power.");
     }

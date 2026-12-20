@@ -176,6 +176,9 @@ esults.csv`. Run it with `dotnet run --file ops/OctaveSuite.cs` (about 10 s once
 
 ## 10. Known deviations from MATLAB
 
+* Complex matrices are factorised by `MathemaSharp.LinearAlgebra.ComplexLinearAlgebra` (`Runtime/LinAlg.cs`). Real built-ins get their complex form in
+  `Builtins/ComplexFns.cs`, registered after the others: it is used only when an argument is complex, so the real path does not change. A function
+  with no complex form must raise an error, never read the real part only;
 * Numeric display is an approximation of `format short` (scale factors, column splitting and complex matrices are simplified);
   a logical scalar prints as `x = 1` (Octave style) rather than MATLAB's `x = logical 1`.
 * `rand`/`randn` use .NET's generator: sequences differ from MATLAB's Mersenne Twister for the same seed.

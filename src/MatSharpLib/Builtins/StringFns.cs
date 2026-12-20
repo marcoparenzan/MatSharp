@@ -32,6 +32,9 @@ public static class StringFns
         return Mat.Str(f(S(v, fn)));
     }
 
+    static string ComplexText(Mat m, int k, int digits) =>
+        $"{Printf.FormatG(m.Re[k], digits)}{(m.Im![k] < 0 ? "-" : "+")}{Printf.FormatG(Math.Abs(m.Im[k]), digits)}i";
+
     public static string NumToStr(Mat m, MValue[] a)
     {
         if (m.IsChar) return m.AsString();
@@ -48,8 +51,16 @@ public static class StringFns
         }
         if (m.Im != null && m.Numel == 1)
         {
-            string re = Printf.FormatG(m.Re[0], 5), im = Printf.FormatG(Math.Abs(m.Im[0]), 5);
-            return $"{re}{(m.Im[0] < 0 ? "-" : "+")}{im}i";
+            return ComplexText(m, 0, a.Length > 1 ? I(a[1]) : 5);
+        }
+        if (m.Im != null)
+        {
+            int height = m.Dims[0], digits = a.Length > 1 ? I(a[1]) : 5;
+            var texts = Enumerable.Range(0, m.Numel).Select(k => ComplexText(m, k, digits)).ToArray();
+            int width = texts.Max(t => t.Length) + 3;
+            var rowsOfText = Enumerable.Range(0, height).Select(i => string.Concat(Enumerable.Range(0, m.Numel / height).Select(j => texts[j * height + i].PadLeft(width)))).ToArray();
+            int leading = rowsOfText.Min(t => t.Length - t.TrimStart().Length);
+            return string.Join("\n", rowsOfText.Select(t => t[leading..]));
         }
         // matrices: columns padded to a common width, then the common left margin removed
         int rows = m.Dims[0], cols = m.Numel / Math.Max(rows, 1);
