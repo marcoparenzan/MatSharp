@@ -19,6 +19,7 @@ public static class ScienceFns
         r.N("fzero", FZero);
         r.N("circuit_dc", (_, a, _) => One(Circuit("circuit_dc", () => Dc(a))));
         r.N("circuit_tran", (_, a, _) => One(Circuit("circuit_tran", () => Tran(a))));
+        r.N("circuit_ac", (_, a, _) => One(Circuit("circuit_ac", () => Ac(a))));
     }
 
     private static MValue[] One(MValue v) => [v];
@@ -284,6 +285,27 @@ public static class ScienceFns
             ("nodes", Cell(nodes)), ("v", Row(nodes.Select(n => s.NodeVoltages[n]).ToArray())),
             ("names", Cell(parts)), ("voltage", Row(parts.Select(p => s.Parts[p].Voltage).ToArray())),
             ("current", Row(parts.Select(p => s.Parts[p].Current).ToArray())), ("power", Row(parts.Select(p => s.Parts[p].Power).ToArray())));
+    }
+
+    /// <summary><c>r = circuit_ac(lines, f)</c>: f, nodes, v, names, voltage, current; complex, one row per node or part.</summary>
+    private static MValue Ac(MValue[] a)
+    {
+        if (a.Length != 2) throw Err("circuit_ac", "use circuit_ac(lines, frequencies).");
+        var netlist = Lines(a[0], "circuit_ac");
+        var s = CircuitAnalysis.Ac(netlist, M(a[1], "circuit_ac").Re);
+        var nodes = s.NodeVoltages.Keys.ToArray();
+        var parts = netlist.Parts.Select(p => p.Name).ToArray();
+        Mat Table(string[] names, IReadOnlyDictionary<string, System.Numerics.Complex[]> values)
+        {
+            int rows = names.Length, columns = s.Frequency.Length;
+            double[] re = new double[rows * columns], im = new double[rows * columns];
+            for (int c = 0; c < columns; c++)
+                for (int r = 0; r < rows; r++) (re[c * rows + r], im[c * rows + r]) = (values[names[r]][c].Real, values[names[r]][c].Imaginary);
+            return new Mat(MClass.Double, [rows, columns], re, im);
+        }
+        return MStruct.Scalar(
+            ("f", Row(s.Frequency)), ("nodes", Cell(nodes)), ("v", Table(nodes, s.NodeVoltages)),
+            ("names", Cell(parts)), ("voltage", Table(parts, s.Voltages)), ("current", Table(parts, s.Currents)));
     }
 
     /// <summary><c>r = circuit_tran(lines, step, tend, method)</c>: t, nodes, v, names, voltage, current (one row per node or part).</summary>

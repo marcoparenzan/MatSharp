@@ -14,6 +14,7 @@ public class ScienceFunctionsTests
     [InlineData("fprintf('%.10f', fzero(@(x) x^3 - 2, [0 2]))", "1.2599210499")]
     [InlineData("r = circuit_dc({'V1 a 0 12','R1 a b 10k','R2 b 0 10k','R3 b 0 1k'}); fprintf('%.6f %s', r.v(strcmp('b',r.nodes)), r.names{2})", "1.000000 R1")]
     [InlineData("r = circuit_tran({'V1 a 0 step(0,1,0)','R1 a b 1k','C1 b 0 1u'}, 1e-6, 1e-3); fprintf('%.4f %d %d', r.v(2,end), size(r.v))", "0.6321 2 1001")]
+    [InlineData("r = circuit_ac({'V1 a 0 1','R1 a b 1k','C1 b 0 1u'}, 1000/(2*pi)); v = r.v(strcmp('b',r.nodes)); fprintf('%.4f %.1f', abs(v), angle(v)*180/pi)", "0.7071 -45.0")]
     public void Results(string code, string expected) => Assert.Equal(expected, Run(code));
 
     [Theory]

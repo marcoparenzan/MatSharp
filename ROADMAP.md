@@ -136,7 +136,8 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 
 - [x] Wrong results with complex matrices (M-17) and complex `\`, `inv`, `lu`, `qr`, `svd`, `chol` [3.1]: 2026-12-20. `filter` [13.11] came with it.
 - [x] `ode45`, `odeset`, `integral`, `fzero`, `circuit_dc`, `circuit_tran` (2026-12-20); no events, no dense output beyond cubic.
-- [ ] `stem` [3.10]; `eig(A,B)` [4.10].
+- [x] `stem` [3.10], `circuit_ac` [3.4].
+- [ ] `eig(A,B)` [4.10].
 - [ ] `tf`, `zpk`, `pole`, `zero` [4.3], `pzmap`, `surf` [4.4], `residue`, `step`, `impulse`, `lsim` [4.5], `bode`, `unwrap`, `xline`, `yline` [4.6]. `tf` needs a built-in value type with operators.
 - [ ] `feedback`, `series` [9.1], `nyquist`, `margin` [9.5], `butter`, `cheby1`, `besself`, `freqs` [11.2], `rlocus` [13.4], `ss`, `place`, `lqr` [13.9], `c2d` [13.11], `freqz` [13.12].
 - [ ] Circuit simulator functions on the MathemaSharp circuits library [1.8, 2.7, 3.4, 5.3, 6.9, 15.7]; `stairs` [15.12]; Clarke and Park [15.15]; photovoltaic functions [16.1].

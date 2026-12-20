@@ -99,6 +99,7 @@ public static class PlotFunctions
         r.N("semilogx", (_, a, n) => Plot(s, a, n, "log", null));
         r.N("semilogy", (_, a, n) => Plot(s, a, n, null, "log"));
         r.N("loglog", (_, a, n) => Plot(s, a, n, "log", "log"));
+        r.N("stem", (_, a, n) => Stem(s, a, n));
         r.N("scatter", (_, a, n) => Handle(n, s.HandleFor(ScatterFn(s, a))));
         r.N("bar", (_, a, n) => Handle(n, s.HandleFor(Bar(s, a))));
         r.N("histogram", (_, a, n) => Hist(s, a, n));
@@ -309,6 +310,28 @@ public static class PlotFunctions
                 default: throw new MatException("MATLAB:graphics:unknownProperty", $"Unrecognized property '{name}' for class 'Line'.");
             }
         }
+    }
+
+    /// <summary><c>stem (y)</c>, <c>stem (x, y)</c>, with trailing Name, Value pairs: a line from zero to each point and a circle on it.</summary>
+    static MValue[] Stem(PlotSession s, MValue[] a, int nout)
+    {
+        int data = a.Length > 1 && a[1] is Mat { IsChar: false } ? 2 : 1;
+        if (a.Length < 1 || a[data - 1] is not Mat ys) throw new MatException("MATLAB:stem:noData", "stem: no data to plot.");
+        double[] y = ys.Re, x = data == 2 ? ((Mat)a[0]).Re : [.. Enumerable.Range(1, y.Length).Select(i => (double)i)];
+        if (x.Length != y.Length) throw new MatException("MATLAB:stem:size", "stem: x and y must have the same length.");
+        var lx = x.SelectMany(v => new[] { v, v, double.NaN }).ToArray();
+        var ly = y.SelectMany(v => new[] { 0, v, double.NaN }).ToArray();
+        MValue[] options = a[data..];
+        if (!options.Any(o => Specs.IsText(o) && Specs.Text(o).Equals("Color", StringComparison.OrdinalIgnoreCase)))
+            options = [Mat.Str("Color"), new Mat([1, 3], [0.165, 0.471, 0.839]), .. options];
+
+        var ax = s.AxesForPlot();
+        bool held = s.IsHeld(ax);
+        Plot(s, [new Mat([1, lx.Length], lx), new Mat([1, ly.Length], ly), Mat.Str("-"), .. options], 0, null, null);
+        s.SetHold(ax, true);
+        var handle = Plot(s, [new Mat([1, x.Length], x), new Mat([1, y.Length], y), Mat.Str("o"), .. options], nout, null, null);
+        s.SetHold(ax, held);
+        return handle;
     }
 
     static MValue[] Plot(PlotSession s, MValue[] a, int nout, string? xscale, string? yscale)

@@ -29,6 +29,8 @@ public class PlotTests
     [InlineData("scatter([1 2], [3 4])")]
     [InlineData("imagesc([1 2; 3 4])")]
     [InlineData("contourf([1 2; 3 4])")]
+    [InlineData("stem([1 2 3])")]
+    [InlineData("stem([0 1], [2 3], 'Color', [1 0 0])")]
     public void DrawingWithoutASemicolonPrintsNothing(string call)
     {
         var engine = new MatEngine(); PlotFunctions.Register(engine);
