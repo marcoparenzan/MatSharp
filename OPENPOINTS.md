@@ -37,3 +37,7 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 
 - **M-17, fixed.** `det`, `lu` and `rank` dropped the imaginary part of a complex matrix without an error. An audit of every built-in then found the same in about forty functions (`dot`, `conv`, `polyval`, `diag`, `triu`, `trapz`, `interp1`, `linspace`, `unique`, `int8`, `&`, `|`, …). Now each one either gives Octave's result or stops with an error. New with this: complex `\`, `/`, `inv`, `lu`, `qr`, `chol`, `svd`, `pinv`, `expm`; `filter`, `blkdiag`, `vander`, `ishermitian`, `nthargout`. The cases are in `ops/octave-diff-cases.txt`.
 - **M-18, open.** Not available with complex arguments, with an error: `mod`, `rem`, `gcd`, `atan2`, `mode`, `range`, `median`, `cov`, `sortrows`, `cummax`, `cummin`, `union`, `intersect`, `setdiff`, `ismember`, the conversions to integer (as in Octave), `polyfit` with more than one output. `null` is missing. `<` and `>` compare the real parts, as in MATLAB; Octave compares moduli.
+
+## Missing built-ins found by the Electronics course (2026-12-24)
+
+- **M-19, open.** Not available, worked around in the lessons: `atand` (and so probably `sind`, `cosd`, `tand`, `asind`, `acosd`), `ifelse`, `sech`, `stairs` (see M-8), and the `YScale` property for `set(gca, ...)` (the lessons use `semilogy`, `semilogx`, `loglog`).
