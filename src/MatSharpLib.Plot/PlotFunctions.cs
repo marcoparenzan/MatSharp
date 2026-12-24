@@ -101,6 +101,7 @@ public static class PlotFunctions
         r.N("semilogy", (_, a, n) => Plot(s, a, n, null, "log"));
         r.N("loglog", (_, a, n) => Plot(s, a, n, "log", "log"));
         r.N("stem", (_, a, n) => Stem(s, a, n));
+        r.N("stairs", (_, a, n) => Plot(s, StairsArgs(a), n, null, null));
         r.N("scatter", (_, a, n) => Handle(n, s.HandleFor(ScatterFn(s, a))));
         r.N("bar", (_, a, n) => Handle(n, s.HandleFor(Bar(s, a))));
         r.N("histogram", (_, a, n) => Hist(s, a, n));
@@ -393,6 +394,51 @@ public static class PlotFunctions
         if (lines.Count == 0) throw new MatException("MATLAB:plot:noData", "plot: no data to plot.");
         foreach (var l in lines) { ApplyLineProps(l, props); ax.Add(l); }
         return nout > 0 ? One(Mat.Col(lines.Select(l => s.HandleFor(l)).ToArray())) : None;
+    }
+
+    /// <summary>
+    /// stairs(y), stairs(x, y) with an optional line spec and Name,Value pairs: each data pair becomes the coordinates of a staircase
+    /// (x1,y1) (x2,y1) (x2,y2) ... (xn,yn), which plot then draws. Matrices step along their rows, one staircase per column.
+    /// </summary>
+    static MValue[] StairsArgs(MValue[] a)
+    {
+        var res = new List<MValue>();
+        int i = 0;
+        while (i < a.Length)
+        {
+            if (Specs.IsText(a[i])) break;
+            var first = (Mat)a[i++];
+            Mat x, y;
+            if (i < a.Length && a[i] is Mat { IsChar: false } second) { x = first; y = second; i++; }
+            else
+            {
+                y = first;
+                bool matrix = y.Dims.Length == 2 && y.Dims[0] > 1 && y.Dims[1] > 1;
+                int n = matrix ? y.Dims[0] : y.Numel;
+                var idx = Enumerable.Range(1, n).Select(q => (double)q).ToArray();
+                x = new Mat(MClass.Double, matrix ? new[] { n, 1 } : (int[])y.Dims.Clone(), idx);
+            }
+            res.Add(Step(x, false));
+            res.Add(Step(y, true));
+            if (i < a.Length && Specs.IsText(a[i]) && !LineProps.Contains(Specs.Text(a[i])) && LineSpec.Parse(Specs.Text(a[i])) is not null) res.Add(a[i++]);
+        }
+        for (; i < a.Length; i++) res.Add(a[i]);
+        return res.ToArray();
+    }
+
+    /// <summary>Doubles the samples of a vector (or of each column of a matrix) for a staircase: x takes x[(j+1)/2], y takes y[j/2].</summary>
+    static Mat Step(Mat m, bool isY)
+    {
+        bool matrix = m.Dims.Length == 2 && m.Dims[0] > 1 && m.Dims[1] > 1;
+        int rows = matrix ? m.Dims[0] : m.Numel, cols = matrix ? m.Dims[1] : 1;
+        if (rows == 0) return m;
+        int outRows = 2 * rows - 1;
+        var re = new double[outRows * cols];
+        for (int c = 0; c < cols; c++)
+            for (int j = 0; j < outRows; j++)
+                re[c * outRows + j] = m.Re[c * rows + (isY ? j / 2 : (j + 1) / 2)];
+        int[] dims = matrix ? new[] { outRows, cols } : m.Dims.Length == 2 && m.Dims[0] == 1 ? new[] { 1, outRows } : new[] { outRows, 1 };
+        return new Mat(MClass.Double, dims, re);
     }
 
     /// <summary>Pairs of coordinate vectors for plot(x, y): matrices contribute one series per column.</summary>
@@ -723,6 +769,14 @@ public static class PlotFunctions
         File.WriteAllBytes(file, dpi is { } d ? fig.RenderPng(d) : fig.RenderPng());
     }
 
+    /// <summary>The value of an XScale or YScale property: 'linear' or 'log'.</summary>
+    static string Scale(MValue v, string name)
+    {
+        string t = Specs.IsText(v) ? Specs.Text(v).ToLowerInvariant() : "";
+        if (t is "linear" or "log") return t;
+        throw new MatException("MATLAB:graphics:invalidPropertyValue", $"Invalid value for '{name}': use 'linear' or 'log'.");
+    }
+
     static void SetProps(PlotSession s, MValue[] a)
     {
         if (a.Length < 3) return;
@@ -740,6 +794,8 @@ public static class PlotFunctions
                         case "xlim": { var v = ((Mat)a[i + 1]).Re; ax.XLimSet = (v[0], v[1]); break; }
                         case "ylim": { var v = ((Mat)a[i + 1]).Re; ax.YLimSet = (v[0], v[1]); break; }
                         case "xgrid": case "ygrid": ax.Grid = Specs.Text(a[i + 1]) == "on"; break;
+                        case "xscale": ax.XScale = Scale(a[i + 1], name); break;
+                        case "yscale": ax.YScale = Scale(a[i + 1], name); break;
                         default: throw new MatException("MATLAB:graphics:unknownProperty", $"Unrecognized property '{name}' for class 'Axes'.");
                     }
                     break;

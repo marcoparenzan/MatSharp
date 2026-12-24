@@ -433,6 +433,33 @@ public class PlotTests
         Assert.Equal(SKColors.Black, l.Color);
         Assert.Equal(4.0, l.LineWidth);
     }
+
+    [Fact]
+    public void SetChangesAxesScale()
+    {
+        var rig = new Rig();
+        rig.Run("plot(1:5, [1 10 100 1000 10000]); set(gca, 'YScale', 'log', 'XScale', 'log');");
+        Assert.Equal("log", rig.Session.Gca().YScale);
+        Assert.Equal("log", rig.Session.Gca().XScale);
+        rig.Run("set(gca, 'YScale', 'linear');");
+        Assert.Equal("linear", rig.Session.Gca().YScale);
+        Assert.Throws<MatException>(() => rig.Run("set(gca, 'YScale', 'logarithmic');"));
+    }
+
+    [Fact]
+    public void StairsDrawsAStaircase()
+    {
+        var rig = new Rig();
+        rig.Run("stairs([0 1 2], [5 7 6], 'r', 'LineWidth', 2);");
+        var l = rig.Session.Gca().Artists.OfType<Line2D>().Single();
+        Assert.Equal(new double[] { 0, 1, 1, 2, 2 }, l.X);
+        Assert.Equal(new double[] { 5, 5, 7, 7, 6 }, l.Y);
+        rig.Run("hold off; stairs([1 3; 2 4]);");
+        var cols = rig.Session.Gca().Artists.OfType<Line2D>().ToList();
+        Assert.Equal(2, cols.Count);
+        Assert.Equal(new double[] { 1, 2, 2 }, cols[0].X);
+        Assert.Equal(new double[] { 3, 3, 4 }, cols[1].Y);
+    }
 }
 
 

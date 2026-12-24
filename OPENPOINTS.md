@@ -15,7 +15,7 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 | M-5 | New plot work must wait for the scope decision R03/R14 (which chart categories stay in NDSharp.Plot and which move to PlotSharp). | blocked on suite |
 | M-6 | Language gaps (roadmap M6): `containers.Map`, `inputParser`, `classdef`, `string` class, `try … catch ME` with `ME.stack`, `evalin/assignin`. | open |
 | M-7 | Numerics gaps (M2): generalized `eig(A,B)`, `svd` from NDSharp, `rand` on PCG64, `fzero`, `fminsearch`, `ode45`, `integral`. `MatSharpLib.Numbers` needs the Mathema generalisation. | open |
-| M-8 | Graphics (M3): `surf/mesh/plot3`, `errorbar`, `area`, `stairs`, grouped `bar`, streamlines, SVG output. | open |
+| M-8 | Graphics (M3): `surf/mesh/plot3`, `errorbar`, `area`, grouped `bar`, streamlines, SVG output. | open |
 | M-9 | Performance target: 41×41 cavity in under 5 s. Not measured since the .NET 11 move. | open |
 | M-10 | Only Windows x64 tested; the SkiaSharp natives on Linux and macOS are unverified. | open |
 | M-11 | The README still calls the sibling JupyterSharp "JupyterNet" in places. | open |
@@ -40,4 +40,6 @@ Suite-wide points are in [../ScienceSharp/OPENPOINTS.md](../ScienceSharp/OPENPOI
 
 ## Missing built-ins found by the Electronics course (2026-12-24)
 
-- **M-19, open.** Not available, worked around in the lessons: `atand` (and so probably `sind`, `cosd`, `tand`, `asind`, `acosd`), `ifelse`, `sech`, `stairs` (see M-8), and the `YScale` property for `set(gca, ...)` (the lessons use `semilogy`, `semilogx`, `loglog`).
+- **M-19, fixed 2026-12-24.** Found missing by the lessons: `atand`, `ifelse`, `sech`, `stairs` and the `YScale` property of `set(gca, ...)` (`sind`, `cosd`, `tand` were already there). Added: `asind`, `acosd`, `atand`, `atan2d`, `secd`, `cscd`, `cotd`, `asecd`, `acscd`, `acotd`; `asec`, `acsc`, `acot`; `sech`, `csch`, `coth`, `asech`, `acsch`, `acoth`; `besselj(nu, x)` (real order and argument, on `MathemaSharp.Core.SpecialFunctions.BesselJ`); `merge` with its alias `ifelse`; `stairs`; `XScale` and `YScale` in `set` for axes. Checked against GNU Octave 11.3 (`ElementaryFunctionsTests`, and Octave's own tests: the suite went from 3574 to 3593 passed blocks with the fixes below).
+  Found on the way and fixed: a real argument on a branch cut now gives Octave's value in `asin`, `acos`, `acosh`, `atanh` and the new inverse functions (for example `acos(-2)` is `pi - 1.3170i`, before `pi + 1.3170i`; `acosh(0.5)` is `-1.0472i`), and an element with a zero imaginary part inside a complex array is treated as real, as Octave does; a real operand times or over a complex one now scales each part on its own (`2 * complex(1, -Inf)` gave `NaN - Inf i`); `asinh` and `acsch` take complex arguments; `asin`, `acos`, `acosh`, `atanh` and the new inverse functions reject a second argument.
+  Still open: `besselj` with a negative argument and a non-integer order returns NaN (the result is complex), and there is no `bessely`, `besseli`, `besselk` or `besselh`; `get(gca, 'YScale')` is not available (there is no `get` for axes).

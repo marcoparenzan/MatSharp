@@ -60,20 +60,7 @@ public static class OctaveFns
             try { old(i, a, 0); } finally { i.Out = saved; }
             return new MValue[] { Mat.Str(sw.ToString()) };
         });
-        // asin of a real argument outside [-1, 1] is complex: sign(x)*pi/2 - sign(x)*i*log(|x| + sqrt(x^2 - 1)), as in MATLAB and Octave
-        Wrap(it, "asin", (old, i, a, n) =>
-        {
-            if (a.Length != 1 || a[0] is not Mat { Im: null, IsChar: false } x || !x.Re.Any(v => Math.Abs(v) > 1)) return old(i, a, n);
-            var re = new double[x.Numel]; var im = new double[x.Numel];
-            for (int k = 0; k < re.Length; k++)
-            {
-                double v = x.Re[k];
-                if (Math.Abs(v) <= 1 || double.IsNaN(v)) { re[k] = Math.Asin(v); continue; }
-                re[k] = Math.Sign(v) * Math.PI / 2;
-                im[k] = -Math.Sign(v) * Math.Log(Math.Abs(v) + Math.Sqrt(v * v - 1));
-            }
-            return new MValue[] { Ops.Normalize(new Mat(MClass.Double, x.Dims, re, im)) };
-        });
+        // asin, acos, acosh and atanh of a real argument on a branch cut: see MathFns.UC (the values Octave gives).
         r.N("sortrows", (_, a, n) => SortRows(a, n));
         Wrap(it, "unique", (old, i, a, n) => a.Length > 1 && a.Skip(1).Any(v => v is Mat { IsChar: true } s && s.AsString() == "rows") ? UniqueRows(a, n) : old(i, a, n));
         r.F("polyder", a =>

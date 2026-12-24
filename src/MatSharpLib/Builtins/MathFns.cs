@@ -11,6 +11,36 @@ public static class MathFns
     static void U(Reg r, string name, Func<double, double> f, bool keepInt = false, Func<Complex, Complex>? cf = null, Func<double, bool>? leavesReals = null)
         => r.F(name, a => Unary(M(a[0], name), f, keepInt, cf, leavesReals));
 
+    /// <summary>
+    /// A function whose real argument can leave the real line (asin of 2, acosh of 0.5): a real input uses <paramref name="realCut"/>,
+    /// which gives the value Octave gives on the branch cut, a complex input uses <paramref name="cf"/>.
+    /// </summary>
+    static void UC(Reg r, string name, Func<double, double> f, Func<double, Complex> realCut, Func<Complex, Complex> cf, Func<double, bool> leavesReals)
+        => r.F(name, a =>
+        {
+            if (a.Length != 1) throw new MatException("Octave:invalid-fun-call", $"Invalid call to {name}: it takes one argument.");
+            var m = M(a[0], name);
+            if (m.Im == null && !m.Re.Any(leavesReals)) return Unary(m, f, false, cf, leavesReals);
+            var re = new double[m.Re.Length]; var im = new double[m.Re.Length];
+            for (int i = 0; i < re.Length; i++)
+            {
+                double x = m.Re[i];
+                if (m.Im != null && m.Im[i] != 0) { var w = cf(new Complex(x, m.Im[i])); re[i] = w.Real; im[i] = w.Imaginary; continue; }
+                // an element with a zero imaginary part is treated as real, as Octave does (no signed zeros)
+                if (double.IsNaN(x) || !leavesReals(x)) { re[i] = f(x); continue; }
+                var z = realCut(x); re[i] = z.Real; im[i] = z.Imaginary;
+            }
+            return Ops.Normalize(new Mat(m.Class == MClass.Single ? MClass.Single : MClass.Double, m.Dims, re, im));
+        });
+
+    // Values on the branch cuts for a real argument, as GNU Octave 11 gives them (checked against octave-cli).
+    static Complex Deg(Complex z) => new(z.Real * 180 / Math.PI, z.Imaginary * 180 / Math.PI);   // part by part, so an infinite part leaves the other finite
+    static double ArcoshAbs(double x) => Math.Log(Math.Abs(x) + Math.Sqrt(x * x - 1));
+    static Complex AsinCut(double x) => new(Math.Sign(x) * Math.PI / 2, -Math.Sign(x) * ArcoshAbs(x));                 // |x| > 1
+    static Complex AcosCut(double x) => Math.PI / 2 - AsinCut(x);                                                    // |x| > 1
+    static Complex AcoshCut(double x) => x <= -1 ? new(ArcoshAbs(x), Math.PI) : x == 0 ? new(0, Math.PI / 2) : new(0, -Math.Acos(x)); // x < 1 (Octave's sign, +i pi/2 at 0)
+    static Complex AtanhCut(double x) => new(0.5 * Math.Log(Math.Abs((1 + x) / (1 - x))), Math.PI / 2);              // |x| > 1
+
     public static Mat Unary(Mat m, Func<double, double> f, bool keepInt, Func<Complex, Complex>? cf, Func<double, bool>? leavesReals)
     {
         MClass rc = m.Class == MClass.Single ? MClass.Single : keepInt && m.IsInteger ? m.Class : MClass.Double;
@@ -50,21 +80,41 @@ public static class MathFns
         U(r, "sin", Math.Sin, false, Complex.Sin);
         U(r, "cos", Math.Cos, false, Complex.Cos);
         U(r, "tan", Math.Tan, false, Complex.Tan);
-        U(r, "asin", Math.Asin, false, Complex.Asin, x => Math.Abs(x) > 1);
-        U(r, "acos", Math.Acos, false, Complex.Acos, x => Math.Abs(x) > 1);
+        UC(r, "asin", Math.Asin, AsinCut, Complex.Asin, x => Math.Abs(x) > 1);
+        UC(r, "acos", Math.Acos, AcosCut, Complex.Acos, x => Math.Abs(x) > 1);
         U(r, "atan", Math.Atan, false, Complex.Atan);
         U(r, "sinh", Math.Sinh, false, Complex.Sinh);
         U(r, "cosh", Math.Cosh, false, Complex.Cosh);
         U(r, "tanh", Math.Tanh, false, Complex.Tanh);
-        U(r, "asinh", Math.Asinh);
-        U(r, "acosh", Math.Acosh, false, z => Complex.Log(z + Complex.Sqrt(z + 1) * Complex.Sqrt(z - 1)), x => x < 1);
-        U(r, "atanh", Math.Atanh, false, z => 0.5 * Complex.Log((1 + z) / (1 - z)), x => Math.Abs(x) > 1);
+        U(r, "asinh", Math.Asinh, false, ComplexAsinh);
+        UC(r, "acosh", Math.Acosh, AcoshCut, ComplexAcosh, x => x < 1);
+        UC(r, "atanh", Math.Atanh, AtanhCut, z => 0.5 * Complex.Log((1 + z) / (1 - z)), x => Math.Abs(x) > 1);
         U(r, "sec", x => 1 / Math.Cos(x));
         U(r, "csc", x => 1 / Math.Sin(x));
         U(r, "cot", x => 1 / Math.Tan(x));
         U(r, "sind", x => { double q = x % 360; return q % 180 == 0 ? 0 : Math.Sin(q * Math.PI / 180); });
         U(r, "cosd", x => { double q = Math.Abs(x % 360); return q == 90 || q == 270 ? 0 : Math.Cos(q * Math.PI / 180); });
         U(r, "tand", x => Math.Tan(x * Math.PI / 180));
+        // Reciprocal and inverse trigonometric and hyperbolic functions, and the degree forms (found missing by the Electronics course, M-19).
+        const double R2D = 180 / Math.PI;
+        U(r, "secd", x => 1 / CosD(x));
+        U(r, "cscd", x => 1 / SinD(x));
+        U(r, "cotd", x => 1 / TanD(x));
+        UC(r, "asind", x => Math.Asin(x) * R2D, x => Deg(AsinCut(x)), z => Complex.Asin(z) * R2D, x => Math.Abs(x) > 1);
+        UC(r, "acosd", x => Math.Acos(x) * R2D, x => Deg(AcosCut(x)), z => Complex.Acos(z) * R2D, x => Math.Abs(x) > 1);
+        U(r, "atand", x => Math.Atan(x) * R2D, false, z => Complex.Atan(z) * R2D);
+        UC(r, "asecd", x => Math.Acos(1 / x) * R2D, x => Deg(AcosCut(1 / x)), z => Complex.Acos(1 / z) * R2D, x => Math.Abs(x) < 1);
+        UC(r, "acscd", x => Math.Asin(1 / x) * R2D, x => Deg(AsinCut(1 / x)), z => Complex.Asin(1 / z) * R2D, x => Math.Abs(x) < 1);
+        U(r, "acotd", x => Math.Atan(1 / x) * R2D, false, z => Complex.Atan(1 / z) * R2D);
+        UC(r, "asec", x => Math.Acos(1 / x), x => AcosCut(1 / x), z => Complex.Acos(1 / z), x => Math.Abs(x) < 1);
+        UC(r, "acsc", x => Math.Asin(1 / x), x => AsinCut(1 / x), z => Complex.Asin(1 / z), x => Math.Abs(x) < 1);
+        U(r, "acot", x => Math.Atan(1 / x), false, z => Complex.Atan(1 / z));
+        U(r, "sech", x => 1 / Math.Cosh(x), false, z => 1 / Complex.Cosh(z));
+        U(r, "csch", x => 1 / Math.Sinh(x), false, z => 1 / Complex.Sinh(z));
+        U(r, "coth", x => 1 / Math.Tanh(x), false, z => 1 / Complex.Tanh(z));
+        UC(r, "asech", x => Math.Acosh(1 / x), x => AcoshCut(1 / x), z => ComplexAcosh(1 / z), x => x < 0 || x > 1);
+        U(r, "acsch", x => Math.Asinh(1 / x), false, z => ComplexAsinh(1 / z));
+        UC(r, "acoth", x => Math.Atanh(1 / x), x => x == 0 ? new Complex(0, Math.PI / 2) : AtanhCut(1 / x), z => 0.5 * Complex.Log((z + 1) / (z - 1)), x => Math.Abs(x) < 1);
         U(r, "deg2rad", x => x * Math.PI / 180);
         U(r, "rad2deg", x => x * 180 / Math.PI);
         U(r, "floor", Math.Floor, true);
@@ -110,6 +160,13 @@ public static class MathFns
             return new Mat(MClass.Double, rr.Dims, rr.Re, ii.Re);
         });
         r.F("atan2", a => Binary(a[0], a[1], Math.Atan2, "atan2"));
+        r.F("atan2d", a => Binary(a[0], a[1], (y, x) => Math.Atan2(y, x) * 180 / Math.PI, "atan2d"));
+        r.F("besselj", a =>
+        {
+            if (a.Length < 2) throw new MatException("MATLAB:minrhs", "besselj: not enough input arguments (besselj(nu, x)).");
+            return Binary(a[0], a[1], MathemaSharp.Core.SpecialFunctions.BesselJ, "besselj");
+        });
+        r.F(new[] { "merge", "ifelse" }, a => Merge(a));
         r.F("hypot", a => Binary(a[0], a[1], (x, y) => Math.Sqrt(x * x + y * y), "hypot"));
         r.F("mod", a => Binary(a[0], a[1], Mod, "mod"));
         r.F("rem", a => Binary(a[0], a[1], (x, y) => y == 0 ? x : x - Math.Truncate(x / y) * y, "rem"));
@@ -205,6 +262,41 @@ public static class MathFns
         0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
         -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
     };
+
+    static Complex ComplexAsinh(Complex z) => Complex.Log(z + Complex.Sqrt(z * z + 1));
+
+    static Complex ComplexAcosh(Complex z) => Complex.Log(z + Complex.Sqrt(z + 1) * Complex.Sqrt(z - 1));
+
+    static double SinD(double x) { double q = x % 360; return q % 180 == 0 ? 0 : Math.Sin(q * Math.PI / 180); }
+
+    static double TanD(double x) { double q = x % 180; return q == 0 ? 0 : Math.Abs(q) == 90 ? double.PositiveInfinity : Math.Tan(q * Math.PI / 180); }
+
+    static double CosD(double x) { double q = Math.Abs(x % 360); return q == 90 || q == 270 ? 0 : Math.Cos(q * Math.PI / 180); }
+
+    /// <summary>Octave's <c>merge(mask, tval, fval)</c> (alias <c>ifelse</c>): a scalar mask picks one of the two values whole;
+    /// an array mask picks element by element, each value being an array of the mask's size or a scalar.</summary>
+    static MValue Merge(MValue[] a)
+    {
+        if (a.Length != 3) throw new MatException("Octave:invalid-fun-call", "merge: use merge(mask, tval, fval).");
+        var mask = M(a[0], "merge");
+        if (mask.Im != null) throw new MatException("Octave:merge:mask", "merge: MASK must be logical or real.");
+        if (mask.Re.Length == 1) return mask.Re[0] != 0 ? a[1] : a[2];
+        var t = M(a[1], "merge"); var f = M(a[2], "merge");
+        int n = mask.Re.Length;
+        foreach (var v in new[] { t, f })
+            if (v.Re.Length != 1 && v.Re.Length != n) throw new MatException("Octave:merge:size", "merge: MASK, TVAL and FVAL must have the same size, or TVAL and FVAL must be scalars.");
+        bool complex = t.Im != null || f.Im != null;
+        var re = new double[n]; var im = complex ? new double[n] : null;
+        for (int i = 0; i < n; i++)
+        {
+            var src = mask.Re[i] != 0 ? t : f;
+            int k = src.Re.Length == 1 ? 0 : i;
+            re[i] = src.Re[k];
+            if (im != null) im[i] = src.Im?[k] ?? 0;
+        }
+        var rc = t.Class == f.Class ? t.Class : Ops.ResultClass(t, f, "merge");
+        return complex ? Ops.Normalize(new Mat(rc, mask.Dims, re, im)) : new Mat(rc, mask.Dims, re);
+    }
 
     public static double Gamma(double x)
     {

@@ -83,7 +83,7 @@ logical indexing, cs-lists (`c{:}`, `[s.f]`), nested assignment (`s.a(3).b{2} = 
 Types: `double`, `single`, `int8…uint64` (saturating), `logical`, `char` (single and double quotes), complex numbers,
 N-d arrays, cell arrays, struct arrays, function handles. Implicit expansion (broadcasting) everywhere.
 
-Libraries: elementwise math, reductions along any dimension, `sort`/`unique`/`find`/set operations, `cellfun`/`arrayfun`/`structfun`,
+Libraries: elementwise math (with the degree, reciprocal and inverse trigonometric and hyperbolic functions, `gamma`, `erf`, `besselj`), reductions along any dimension, `sort`/`unique`/`find`/set operations, `cellfun`/`arrayfun`/`structfun`,
 `regexp`/`regexprep`, C-style `sprintf`/`fprintf` (format recycling), `num2str`/`mat2str`, linear algebra
 (`\`, `inv`, `det`, `lu`, `qr`, `chol`, `svd`, `eig` incl. non-symmetric/complex, `roots`, `poly`, `norm`, `rank`, `pinv`, `expm`; all but `eig` without NDSharp also for complex matrices), `polyfit`/`interp1`, `filter`, …
 
@@ -107,7 +107,7 @@ with the same acceptance thresholds as `NavierStokes.Cli/SelfTest.cs`:
 |---|---|---|
 | ![speed](docs/images/cavity_speed.png) | ![streamlines](docs/images/cavity_streamlines.png) | ![ghia](docs/images/cavity_ghia.png) |
 
-Supported: `figure subplot plot semilogx/y loglog scatter bar histogram fill text hold legend xlabel ylabel title grid box axis xlim ylim
+Supported: `figure subplot plot semilogx/y loglog stairs stem scatter bar histogram fill text hold legend xlabel ylabel title grid box axis xlim ylim
 imagesc image imshow contour contourf quiver colorbar colormap caxis sgtitle set saveas print exportgraphics close clf cla`,
 LineSpecs (`'r--o'`), Name/Value pairs (`'LineWidth', 2`), command syntax (`hold on`, `axis equal`), MATLAB's default colour order.
 `schematic({'battery 0,3 0,0 E'; 'resistor 0,3 3,3 R_1'; ...})` draws a circuit as SVG with PlotSharp; the parts are listed in

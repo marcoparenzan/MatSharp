@@ -160,11 +160,16 @@ public static class Ops
         var rc = ResultClass(a, b, op);
         if (a.Im != null || b.Im != null)
         {
+            // A real operand scales each part on its own, as MATLAB and Octave do: 2 * (1 - Inf i) is 2 - Inf i, not NaN - Inf i.
+            bool aReal = a.Im == null, bReal = b.Im == null;
             Func<Complex, Complex, Complex> cf = op switch
             {
                 "+" => (x, y) => x + y,
                 "-" => (x, y) => x - y,
+                ".*" when aReal => (x, y) => new Complex(x.Real * y.Real, x.Real * y.Imaginary),
+                ".*" when bReal => (x, y) => new Complex(x.Real * y.Real, x.Imaginary * y.Real),
                 ".*" => (x, y) => x * y,
+                _ when bReal => (x, y) => new Complex(x.Real / y.Real, x.Imaginary / y.Real),
                 _ => (x, y) => x / y,
             };
             return ZipComplex(a, b, cf, rc);

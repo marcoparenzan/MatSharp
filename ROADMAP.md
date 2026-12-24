@@ -75,7 +75,7 @@ Open:
 * `rand` on NDSharp's PCG64 (cross-language reproducible with PySharp), `fzero`, `fminsearch`, `ode45`, `integral`, `interp2`, `filter`, `conv2`.
 
 ## M3 — graphics (first version done)
-Done: see README "Graphics". Open: `surf/mesh/plot3` (NDSharp.Plot has `Poly3D`/`Line3D`), `errorbar`, `area`, `stairs`, grouped `bar`,
+Done: see README "Graphics" (`stairs` and `set(gca, 'XScale'/'YScale', ...)` added 2026-12-24). Open: `surf/mesh/plot3` (NDSharp.Plot has `Poly3D`/`Line3D`), `errorbar`, `area`, grouped `bar`,
 `streamslice`/streamlines, SVG output, `Charts.csx` of the Numbers notebooks to be replaced by calls into the shared chart library.
 *Updated 2026-10-29:* the marching-squares code is no longer to be ported from `NavierStokes.Core/Charts.cs`: it already lives in the shared
 PlotSharp library (`Charts.MarchingSquares`, `RectilinearContours`), which NDSharp.Plot now consumes for linear contours. Which categories stay in
@@ -140,7 +140,9 @@ Plan and order: [Courses/Electronics/PLAN.md](../Courses/Electronics/PLAN.md). E
 - [ ] `eig(A,B)` [4.10].
 - [ ] `tf`, `zpk`, `pole`, `zero` [4.3], `pzmap`, `surf` [4.4], `residue`, `step`, `impulse`, `lsim` [4.5], `bode`, `unwrap`, `xline`, `yline` [4.6]. `tf` needs a built-in value type with operators.
 - [ ] `feedback`, `series` [9.1], `nyquist`, `margin` [9.5], `butter`, `cheby1`, `besself`, `freqs` [11.2], `rlocus` [13.4], `ss`, `place`, `lqr` [13.9], `c2d` [13.11], `freqz` [13.12].
-- [ ] Circuit simulator functions on the MathemaSharp circuits library [1.8, 2.7, 3.4, 5.3, 6.9, 15.7]; `stairs` [15.12]; Clarke and Park [15.15]; photovoltaic functions [16.1].
+- [ ] Circuit simulator functions on the MathemaSharp circuits library [1.8, 2.7, 3.4, 5.3, 6.9, 15.7]; `stairs` [15.12]; Clarke and Park [15.15]; photovoltaic functions [16.1]. `stairs` done 2026-12-24.
+- [x] Missing built-ins found while writing the lessons (OPENPOINTS M-19): degree and reciprocal trigonometric functions, `sech` family, `besselj`, `merge`/`ifelse`, `stairs`, `YScale`: 2026-12-24.
+- [ ] `bessely`, `besseli`, `besselk`; `besselj` of a negative argument with a non-integer order (complex result).
 - [ ] `audioread`, `audiowrite`, `sound` [14.1], `hann`, `hamming`, `blackman` [14.3], `spectrogram` [14.4], `fir1`, `tf2sos`, `sosfilt` [14.7].
 
 - [x] `schematic` [1.1]: circuit diagrams drawn by PlotSharp, shown in the notebook as SVG: 2026-12-20.
