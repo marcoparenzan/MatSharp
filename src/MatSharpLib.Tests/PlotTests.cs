@@ -65,6 +65,36 @@ public class PlotTests
     }
 
     [Fact]
+    public void BarTakesItsColours()
+    {
+        var rig = new Rig();
+        rig.Run("bar([1 2], [3 4], 'FaceColor', [1 0 0], 'EdgeColor', 'none');");
+        var bars = rig.Session.Gca().Artists.OfType<RectPatch>().ToList();
+        Assert.Equal(2, bars.Count);
+        Assert.All(bars, b => Assert.Equal((new SkiaSharp.SKColor(255, 0, 0), null), (b.FaceColor, b.EdgeColor)));
+    }
+
+    [Fact]
+    public void StackedSubplotsAreMovedApartWhenTheirTitlesRunIntoTheTicks()
+    {
+        var rig = new Rig();
+        rig.Run("figure('Position', [100 100 900 600]); for k = 1:4, subplot(4, 1, k), plot([1 2 3]), title('a title'), end");
+        var figure = rig.Session.Gcf();
+        Assert.NotEqual(figure.RenderPng(), rig.Session.RenderFigure(figure));
+        Assert.False(figure.Tight);
+    }
+
+    [Fact]
+    public void ContourTakesItsLineColourAndWidth()
+    {
+        var rig = new Rig();
+        rig.Run("[X, Y] = meshgrid(linspace(0,1,10)); contour(X, Y, X + Y, 4, 'LineColor', [1 0 0], 'LineWidth', 3);");
+        var contour = rig.Session.Gca().Artists.OfType<ContourArtist>().Single();
+        Assert.Equal([new SkiaSharp.SKColor(255, 0, 0)], contour.Colors);
+        Assert.Equal(3, contour.LineWidth);
+    }
+
+    [Fact]
     public void AWavFileKeepsChannelsRateAndSamples()
     {
         var file = Path.Combine(Path.GetTempPath(), $"matsharp-{Guid.NewGuid():N}.wav").Replace('\\', '/');

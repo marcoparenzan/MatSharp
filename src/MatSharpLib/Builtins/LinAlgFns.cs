@@ -52,10 +52,48 @@ public static class LinAlgFns
             var m = M(a[0], "svd");
             var (u, s, v) = Svd(m, nout > 1);
             if (nout <= 1) return One(Mat.Col(s));
-            int k = s.Length;
-            var S = new double[k * k];
-            for (int i = 0; i < k; i++) S[i * k + i] = s[i];
-            return new MValue[] { u!, new Mat(new[] { k, k }, S), v! };
+            int rows = m.Dims[0], columns = m.Dims[1], k = s.Length;
+            // svd(A, 'econ') and svd(A, 0) keep k columns; otherwise U and V are square, as in MATLAB.
+            bool economy = a.Length > 1 && (a[1] is Mat { IsChar: true } option ? option.AsString() == "econ" : M(a[1]).Re[0] == 0);
+            int uColumns = economy ? k : rows, vColumns = economy ? k : columns;
+            // A column that belongs to a zero singular value carries no direction: it is rebuilt with the missing ones.
+            double tiny = Math.Max(rows, columns) * (k > 0 ? s.Max() : 0) * 2.220446049250313e-16;
+            int good = s.Count(x => x > tiny);
+            var U = Complete(u!, good, uColumns);
+            var V = Complete(v!, good, vColumns);
+            var S = new double[uColumns * vColumns];
+            for (int i = 0; i < k; i++) S[i * uColumns + i] = s[i];
+            return new MValue[] { U, new Mat(new[] { uColumns, vColumns }, S), V };
+        });
+        // Orthonormal bases from the SVD: orth for the column space, null for the null space.
+        r.F("orth", a =>
+        {
+            var m = M(a[0], "orth");
+            var (u, sv, _) = Svd(m, true);
+            int rank = Rank(m, sv, a.Length > 1 ? D(a[1]) : null);
+            return Complete(u!, rank, rank);
+        });
+        r.F("null", a =>
+        {
+            var m = M(a[0], "null");
+            int columns = m.Dims[1];
+            var (_, sv, v) = Svd(m, true);
+            int rank = Rank(m, sv, a.Length > 1 ? D(a[1]) : null);
+            var all = Complete(v!, rank, columns);
+            int free = columns - rank;
+            var re = new double[columns * free];
+            double[]? im = all.Im is null ? null : new double[columns * free];
+            Array.Copy(all.Re, rank * columns, re, 0, re.Length);
+            if (im is not null) Array.Copy(all.Im!, rank * columns, im, 0, im.Length);
+            return new Mat(all.Class, new[] { columns, free }, re, im);
+        });
+        r.N("rref", (it, a, nout) =>
+        {
+            var m = M(a[0], "rref");
+            if (m.Im != null) throw new MatException("MATLAB:rref:complex", "rref: complex matrices are not supported yet.");
+            var (reduced, pivots) = Rref(m.Re, m.Dims[0], m.Dims[1], a.Length > 1 ? D(a[1]) : null);
+            var R = new Mat(new[] { m.Dims[0], m.Dims[1] }, reduced);
+            return nout > 1 ? new MValue[] { R, new Mat(new[] { 1, pivots.Length }, pivots.Select(p => (double)p).ToArray()) } : One(R);
         });
         r.F("pinv", a =>
         {
@@ -124,9 +162,26 @@ public static class LinAlgFns
             var R = new Mat(new[] { rRows, cols }, r);
             return q is null ? One(R) : new MValue[] { new Mat(new[] { rows, qColumns }, q), R };
         });
+        // R = chol(A) uses the upper triangle of A; L = chol(A, 'lower') uses the lower one and returns L = R'
         r.N("chol", (it, a, nout) =>
         {
             var m = Sq(a[0], "chol");
+            var lower = false;
+            if (a.Length > 1)
+            {
+                var side = a[1] is Mat { IsChar: true } text ? text.AsString().ToLowerInvariant() : "";
+                if (side != "lower" && side != "upper")
+                    throw new MatException("MATLAB:chol:inputType", "chol: the second argument must be 'lower' or 'upper'.");
+                lower = side == "lower";
+            }
+            if (!lower) return Upper(m, nout);
+            var result = Upper((Mat)Ops.Transpose(m, true), nout);
+            if (result[0] is Mat { Numel: > 0 } upper) result[0] = Ops.Transpose(upper, true);
+            return result;
+        });
+
+        static MValue[] Upper(Mat m, int nout)
+        {
             int n = m.Dims[0];
             if (m.Im != null) return ComplexChol(m, nout);
             var R = new double[n * n];
@@ -148,8 +203,75 @@ public static class LinAlgFns
                 }
             }
             return nout > 1 ? new MValue[] { new Mat(new[] { n, n }, R), Num(0) } : One(new Mat(new[] { n, n }, R));
-        });
+        }
         r.F("expm", a => Expm(Sq(a[0], "expm")));
+    }
+
+    /// <summary>The first <paramref name="keep"/> columns of q, followed by unit columns at right angles to them,
+    /// up to <paramref name="total"/> columns.</summary>
+    static Mat Complete(Mat q, int keep, int total)
+    {
+        int n = q.Dims[0];
+        var basis = new List<System.Numerics.Complex[]>();
+        for (int k = 0; k < keep; k++)
+            basis.Add(Enumerable.Range(0, n).Select(i => new System.Numerics.Complex(q.Re[k * n + i], q.Im?[k * n + i] ?? 0)).ToArray());
+        for (int e = 0; e < n && basis.Count < total; e++)
+        {
+            var x = new System.Numerics.Complex[n];
+            x[e] = 1;
+            for (int pass = 0; pass < 2; pass++)
+                foreach (var b in basis)
+                {
+                    System.Numerics.Complex along = 0;
+                    for (int i = 0; i < n; i++) along += System.Numerics.Complex.Conjugate(b[i]) * x[i];
+                    for (int i = 0; i < n; i++) x[i] -= along * b[i];
+                }
+            double length = Math.Sqrt(x.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary));
+            // Some unit vector always keeps at least this much of itself outside the columns found so far.
+            if (length > 0.5 / Math.Sqrt(n)) basis.Add(x.Select(z => z / length).ToArray());
+        }
+        var re = new double[n * basis.Count]; var im = new double[n * basis.Count];
+        for (int k = 0; k < basis.Count; k++)
+            for (int i = 0; i < n; i++) { re[k * n + i] = basis[k][i].Real; im[k * n + i] = basis[k][i].Imaginary; }
+        return new Mat(q.Class, new[] { n, basis.Count }, re, q.Im is null ? null : im);
+    }
+
+    static int Rank(Mat m, double[] singular, double? tolerance)
+    {
+        double limit = tolerance ?? Math.Max(m.Dims[0], m.Dims[1]) * (singular.Length > 0 ? singular.Max() : 0) * 2.220446049250313e-16;
+        return singular.Count(x => x > limit);
+    }
+
+    /// <summary>Gauss-Jordan elimination with partial pivoting; the pivot columns are numbered from 1.</summary>
+    static (double[] Reduced, int[] Pivots) Rref(double[] source, int m, int n, double? tolerance)
+    {
+        var a = (double[])source.Clone();                            // column-major
+        double norm = 0;
+        for (int i = 0; i < m; i++) norm = Math.Max(norm, Enumerable.Range(0, n).Sum(j => Math.Abs(a[j * m + i])));
+        double tiny = tolerance ?? Math.Max(m, n) * 2.220446049250313e-16 * norm;
+        var pivots = new List<int>();
+        for (int column = 0, row = 0; column < n && row < m; column++)
+        {
+            int best = row;
+            for (int i = row + 1; i < m; i++) if (Math.Abs(a[column * m + i]) > Math.Abs(a[column * m + best])) best = i;
+            if (Math.Abs(a[column * m + best]) <= tiny)
+            {
+                for (int i = row; i < m; i++) a[column * m + i] = 0;
+                continue;
+            }
+            double pivot = a[column * m + best];
+            for (int j = column; j < n; j++) (a[j * m + row], a[j * m + best]) = (a[j * m + best], a[j * m + row]);
+            for (int j = column; j < n; j++) a[j * m + row] /= pivot;
+            for (int i = 0; i < m; i++)
+            {
+                if (i == row || a[column * m + i] == 0) continue;
+                double factor = a[column * m + i];
+                for (int j = column; j < n; j++) a[j * m + i] -= factor * a[j * m + row];
+            }
+            pivots.Add(column + 1);
+            row++;
+        }
+        return (a, pivots.ToArray());
     }
 
     static MValue[] ComplexLu(Mat m, int nout)

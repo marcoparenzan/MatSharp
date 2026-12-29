@@ -111,6 +111,18 @@ static class EigFunctions
         return true;
     }
 
+    static bool IsHermitian(Mat m)
+    {
+        int n = m.Dims[0];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j <= i; j++)
+            {
+                double scale = 1e-12 * (1 + Math.Abs(m.Re[j * n + i]) + Math.Abs(m.Im?[j * n + i] ?? 0));
+                if (Math.Abs(m.Re[j * n + i] - m.Re[i * n + j]) > scale || Math.Abs((m.Im?[j * n + i] ?? 0) + (m.Im?[i * n + j] ?? 0)) > scale) return false;
+            }
+        return true;
+    }
+
     static Complex[] ToComplex(Mat m) => Enumerable.Range(0, m.Numel).Select(i => new Complex(m.Re[i], m.Im?[i] ?? 0)).ToArray();
 
     static Mat ColumnOf(IReadOnlyList<Complex> z)
@@ -135,6 +147,8 @@ static class EigFunctions
         // MATLAB's order is LAPACK-defined; this one is deterministic: ascending real part, conjugate pairs with +imag first
         var order = Enumerable.Range(0, n).OrderBy(i => Math.Round(W[i].Real, 12)).ThenByDescending(i => W[i].Imaginary).ToArray();
         var sorted = order.Select(i => W[i]).ToArray();
+        // A Hermitian matrix has real eigenvalues: what the general method leaves as imaginary part is rounding.
+        if (IsHermitian(m)) sorted = sorted.Select(z => new Complex(z.Real, 0)).ToArray();
         if (nout <= 1) return One(ColumnOf(sorted));
 
         var V = Bridge.FromNd(v);                                // n x n, column-major, columns = eigenvectors
@@ -147,7 +161,8 @@ static class EigFunctions
                 if (vim != null) vim[k * n + i] = V.Im![order[k] * n + i];
             }
         bool allReal = sorted.All(z => z.Imaginary == 0);
-        var vm = new Mat(MClass.Double, new[] { n, n }, vre, allReal ? null : vim);
+        // Real eigenvalues do not make the eigenvectors real: a Hermitian matrix has complex ones.
+        var vm = new Mat(MClass.Double, new[] { n, n }, vre, vim is null || vim.All(x => x == 0) ? null : vim);
         var dre = new double[n * n]; var dim = new double[n * n];
         for (int k = 0; k < n; k++) { dre[k * n + k] = sorted[k].Real; dim[k * n + k] = sorted[k].Imaginary; }
         var dm = new Mat(MClass.Double, new[] { n, n }, dre, allReal ? null : dim);

@@ -25,6 +25,16 @@ public class LinearAlgebraTests
     }
 
     [Fact]
+    public void CholReturnsTheFactorOfTheSideAsked()
+    {
+        const string A = "A = [4 2; 2 3]; ";
+        Assert.All(Values("L*L' - A", A + "L = chol(A, 'lower');"), e => Assert.Equal(0, e, 12));
+        Assert.Equal(0, Values("L(1,2)", A + "L = chol(A, 'lower');")[0]);
+        Assert.All(Values("R'*R - A", A + "R = chol(A, 'upper');"), e => Assert.Equal(0, e, 12));
+        Assert.All(Values("L*L' - A", "A = [4 1-1i; 1+1i 3]; L = chol(A, 'lower');"), e => Assert.Equal(0, e, 12));
+    }
+
+    [Fact]
     public void AZeroTimesInfinityInAProductIsNaN() =>
         Assert.True(double.IsNaN(Values("[0 1] * [Inf; 2]")[0]));
 

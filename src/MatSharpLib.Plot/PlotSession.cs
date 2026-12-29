@@ -134,7 +134,27 @@ public sealed class PlotSession
     public byte[] RenderFigure(PlotFigure fig)
     {
         fig.Layout();
-        return fig.RenderPng();
+        // MATLAB keeps tick labels and axis labels inside the figure and apart from the neighbouring subplot: when one
+        // would be cut off, or would run into another axes, fit the layout to them.
+        bool cut = !fig.Tight && fig.Axes.Any(ax => !ax.Is3D && !ax.AxisOff && ax.TightBox() is var box
+            && (box.Left < 0 || box.Top < 0 || box.Right > fig.WidthPx || box.Bottom > fig.HeightPx));
+        if (!cut && (fig.Tight || !Collide(fig))) return fig.RenderPng();
+        fig.Tight = true;
+        try { return fig.RenderPng(); }
+        finally { fig.Tight = false; }
+    }
+
+    // two 2-D axes that are apart, while their titles or labels are not
+    static bool Collide(PlotFigure fig)
+    {
+        var axes = fig.Axes.Where(ax => !ax.Is3D && !ax.AxisOff).Select(ax => (ax.Box, Tight: ax.TightBox())).ToList();
+        for (int i = 0; i < axes.Count; i++)
+            for (int j = i + 1; j < axes.Count; j++)
+                if (!Overlap(axes[i].Box, axes[j].Box) && Overlap(axes[i].Tight, axes[j].Tight)) return true;
+        return false;
+
+        static bool Overlap(SKRect a, SKRect b) =>
+            Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left) > 1 && Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top) > 1;
     }
 
     /// <summary>Renders every open figure to <see cref="Sink"/> (the "inline backend") and optionally closes them.</summary>

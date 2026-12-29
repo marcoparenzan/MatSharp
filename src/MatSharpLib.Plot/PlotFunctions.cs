@@ -76,6 +76,12 @@ public static class PlotFunctions
         r.N("ylim", (_, a, n) => Lim(s.Gca(), a, false));
         r.V("text", (_, a) =>
         {
+            // text(x, y, z, label) writes in 3-D
+            if (a.Length >= 4 && !Specs.IsText(a[2]) && Specs.IsText(a[3]))
+            {
+                ThreeDForPlot(s).Add(new Text3D(Specs.Text(a[3]), D(a[0]), D(a[1]), D(a[2])));
+                return;
+            }
             var t = new TextArtist(Specs.Text(a[2]), D(a[0]), D(a[1]));
             for (int i = 3; i + 1 < a.Length; i += 2)
             {
@@ -90,7 +96,7 @@ public static class PlotFunctions
             s.Gca().Add(t);
         });
         r.V("legend", (_, a) => Legend(s, a));
-        r.F("colormap", a => { SetColormap(s, Specs.Text(a[0])); return Mat.Empty(); });
+        r.V("colormap", (_, a) => SetColormap(s, Specs.Text(a[0])));
         r.V("colorbar", (_, a) => AddColorbar(s));
         r.V("caxis", (_, a) => CAxis(s.Gca(), a));
         r.V("clim", (_, a) => CAxis(s.Gca(), a));
@@ -107,6 +113,21 @@ public static class PlotFunctions
         r.N("histogram", (_, a, n) => Hist(s, a, n));
         r.N("hist", (_, a, n) => Hist(s, a, n));
         r.N("fill", (_, a, n) => Handle(n, s.HandleFor(Fill(s, a))));
+
+        // ---- 3-D: the first of these turns the current axes into a 3-D one
+        r.N("plot3", (_, a, n) => Handle(n, s.HandleFor(Plot3Fn(s, a))));
+        r.N("quiver3", (_, a, n) => Handle(n, s.HandleFor(Quiver3Fn(s, a))));
+        r.N("fill3", (_, a, n) => Handle(n, s.HandleFor(Fill3(s, a))));
+        r.V("zlabel", (_, a) => ThreeD(s).ZLabel = Specs.Text(a[0]));
+        r.V("zlim", (_, a) => { var v = (Mat)a[0]; ThreeD(s).ZLimSet = (v.Re[0], v.Re[1]); });
+        r.V("view", (_, a) =>
+        {
+            var ax = ThreeD(s);
+            // view(3) is the default view; view(az, el) measures the azimuth from the negative y axis.
+            if (a.Length == 1 && a[0].Numel == 1) { if (I(a[0]) == 2) ax.View = (90, -90); return; }
+            double az = a.Length == 1 ? ((Mat)a[0]).Re[0] : D(a[0]), el = a.Length == 1 ? ((Mat)a[0]).Re[1] : D(a[1]);
+            ax.View = (el, az - 90);
+        });
 
         // ---- fields
         r.N("imagesc", (_, a, n) => Handle(n, s.HandleFor(ImageSc(s, a, scaled: true))));
@@ -258,7 +279,7 @@ public static class PlotFunctions
             if (t.Equals("Orientation", StringComparison.OrdinalIgnoreCase) || t.Equals("FontSize", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
             labels.Add(t);
         }
-        var legendable = ax.Artists.Where(x => x is Line2D or Scatter or RectPatch or PolygonPatch or Quiver).ToList();
+        var legendable = ax.Artists.Where(x => x is Line2D or Scatter or RectPatch or PolygonPatch or Quiver or Line3D or Quiver3D or Poly3D).ToList();
         var lg = ax.Legend ?? new NDSharp.Plot.Legend();
         lg.Entries.Clear();
         if (labels.Count > 0)
@@ -497,7 +518,8 @@ public static class PlotFunctions
         return sc;
     }
 
-    // bar(y), bar(x, y), bar(y, width), bar(x, y, width): one bar per element of a vector
+    // bar(y), bar(x, y), bar(y, width), bar(x, y, width): one bar per element of a vector, then an optional colour
+    // and the FaceColor, EdgeColor, FaceAlpha, BarWidth and DisplayName pairs
     static RectPatch Bar(PlotSession s, MValue[] a)
     {
         var nums = a.TakeWhile(x => x is Mat { IsChar: false }).Cast<Mat>().ToList();
@@ -509,16 +531,27 @@ public static class PlotFunctions
         else { x = nums[0].Re; y = nums[1].Re; if (nums.Count > 2) width = nums[2].Re[0]; }
         if (x.Length != y.Length) throw new MatException("MATLAB:bar:sizeMismatch", "bar: X and Y must have the same number of elements (grouped bars from matrices are not supported yet).");
         var ax = s.AxesForPlot();
-        var color = s.NextColor(ax);
+        SKColor? color = s.NextColor(ax);
+        SKColor? edge = SKColors.Black;
+        var next = a.TakeWhile(v => v is Mat { IsChar: false }).Count();
+        if ((a.Length - next) % 2 == 1) color = Specs.Color(a[next++]);       // bar(y, 'r')
+        var pairs = Pairs(a, next);
+        if (pairs.TryGetValue("facecolor", out var face)) color = IsNone(face) ? null : Specs.Color(face);
+        if (pairs.TryGetValue("edgecolor", out var line)) edge = IsNone(line) ? null : Specs.Color(line);
+        if (pairs.TryGetValue("barwidth", out var w)) width = D(w);
         RectPatch? first = null;
         for (int k = 0; k < y.Length; k++)
         {
-            var bar = new RectPatch(x[k] - width / 2, 0, width, y[k]) { FaceColor = color, EdgeColor = SKColors.Black, StickyBase = true };
+            var bar = new RectPatch(x[k] - width / 2, 0, width, y[k]) { FaceColor = color, EdgeColor = edge, StickyBase = true };
+            if (pairs.TryGetValue("facealpha", out var alpha)) bar.Alpha = D(alpha);
+            if (k == 0 && pairs.TryGetValue("displayname", out var label)) bar.Label = Specs.Text(label);
             first ??= bar;
             ax.Add(bar);
         }
         return first ?? new RectPatch(0, 0, 0, 0);
     }
+
+    static bool IsNone(MValue v) => Specs.IsText(v) && Specs.Text(v).Equals("none", StringComparison.OrdinalIgnoreCase);
 
     static MValue[] Hist(PlotSession s, MValue[] a, int nout)
     {
@@ -553,8 +586,97 @@ public static class PlotFunctions
         var ax = s.AxesForPlot();
         var color = a.Length > 2 ? Specs.Color(a[2]) : s.NextColor(ax);
         var p = new PolygonPatch(((Mat)a[0]).Re, ((Mat)a[1]).Re) { FaceColor = color };
+        var pairs = Pairs(a, 3);
+        if (pairs.TryGetValue("facealpha", out var alpha)) p.Alpha = D(alpha);
+        if (pairs.TryGetValue("edgecolor", out var edge) && !(Specs.IsText(edge) && Specs.Text(edge) == "none")) p.EdgeColor = Specs.Color(edge);
+        if (pairs.TryGetValue("displayname", out var label)) p.Label = Specs.Text(label);
         ax.Add(p);
         return p;
+    }
+
+    // ================================================================ 3-D
+    static PlotAxes ThreeD(PlotSession s)
+    {
+        var ax = s.Gca();
+        if (!ax.Is3D) { ax.Is3D = true; ax.Anchor = (0.5, 0.5); ax.View = (30, -127.5); }
+        return ax;
+    }
+
+    static PlotAxes ThreeDForPlot(PlotSession s)
+    {
+        s.AxesForPlot();                                             // clears the axes when hold is off
+        return ThreeD(s);
+    }
+
+    // Name,Value pairs after the data: Color, LineWidth, DisplayName, FaceAlpha.
+    static Dictionary<string, MValue> Pairs(MValue[] a, int from)
+    {
+        var d = new Dictionary<string, MValue>(StringComparer.OrdinalIgnoreCase);
+        for (int i = from; i + 1 < a.Length; i += 2) d[Specs.Text(a[i])] = a[i + 1];
+        return d;
+    }
+
+    static Line3D Plot3Fn(PlotSession s, MValue[] a)
+    {
+        var ax = ThreeDForPlot(s);
+        double[] x = ((Mat)a[0]).Re, y = ((Mat)a[1]).Re, z = ((Mat)a[2]).Re;
+        int next = 3;
+        LineSpec? spec = null;
+        if (a.Length > next && Specs.IsText(a[next]) && !LineProps.Contains(Specs.Text(a[next])) && LineSpec.Parse(Specs.Text(a[next])) is { } parsed)
+        { spec = parsed; next++; }
+        var pairs = Pairs(a, next);
+        var color = pairs.TryGetValue("color", out var c) ? Specs.Color(c) : spec?.Color ?? s.NextColor(ax);
+        var line = new Line3D(x, y, z, color) { LineWidth = pairs.TryGetValue("linewidth", out var w) ? D(w) : 1.5 };
+        if (spec is { } sp) { line.Marker = sp.Marker; line.LineStyle = sp.Line ?? (sp.Marker != null ? "None" : "-"); }
+        if (pairs.TryGetValue("displayname", out var name)) line.Label = Specs.Text(name);
+        ax.Add(line);
+        return line;
+    }
+
+    // quiver3(x, y, z, u, v, w, scale, ...); scale 0 (or no scale) draws the arrows at their true length.
+    static Quiver3D Quiver3Fn(PlotSession s, MValue[] a)
+    {
+        var ax = ThreeDForPlot(s);
+        var data = Enumerable.Range(0, 6).Select(i => ((Mat)a[i]).Re).ToArray();
+        int next = 6;
+        double scale = 1;
+        if (a.Length > next && !Specs.IsText(a[next])) { scale = D(a[next]); if (scale == 0) scale = 1; next++; }
+        var pairs = Pairs(a, next);
+        var arrows = new Quiver3D(data[0], data[1], data[2],
+            data[3].Select(v => v * scale).ToArray(), data[4].Select(v => v * scale).ToArray(), data[5].Select(v => v * scale).ToArray())
+        {
+            Color = pairs.TryGetValue("color", out var c) ? Specs.Color(c) : s.NextColor(ax),
+            LineWidth = pairs.TryGetValue("linewidth", out var w) ? D(w) : 1.5
+        };
+        if (pairs.TryGetValue("displayname", out var name)) arrows.Label = Specs.Text(name);
+        ax.Add(arrows);
+        return arrows;
+    }
+
+    // fill3(x, y, z, color, ...): one polygon.
+    static Poly3D Fill3(PlotSession s, MValue[] a)
+    {
+        var ax = ThreeDForPlot(s);
+        double[] x = ((Mat)a[0]).Re, y = ((Mat)a[1]).Re, z = ((Mat)a[2]).Re;
+        var pairs = Pairs(a, 4);
+        var color = a.Length > 3 ? Specs.Color(a[3]) : s.NextColor(ax);
+        double alpha = pairs.TryGetValue("facealpha", out var given) ? D(given) : 1;
+        var corners = Enumerable.Range(0, x.Length).Select(i => new[] { x[i], y[i], z[i] }).ToArray();
+        SKColor? edge = pairs.TryGetValue("edgecolor", out var e) && !(Specs.IsText(e) && Specs.Text(e) == "none") ? Specs.Color(e) : null;
+        double width = pairs.TryGetValue("linewidth", out var w) ? D(w) : 0.5;
+        // Polygons of the same opacity and edge share one artist, so that surfaces that cross are sorted by depth together.
+        if (!pairs.ContainsKey("displayname") && ax.Artists.LastOrDefault() is Poly3D { Label: null, FaceColors: { } colors } last
+            && last.Alpha == alpha && last.EdgeColor == edge && (edge is null || last.LineWidth == width))
+        {
+            last.Polygons.Add(corners);
+            colors.Add(color);
+            return last;
+        }
+        var poly = new Poly3D { FaceColor = color, Alpha = alpha, FaceColors = [color], EdgeColor = edge, LineWidth = width };
+        poly.Polygons.Add(corners);
+        if (pairs.TryGetValue("displayname", out var name)) poly.Label = Specs.Text(name);
+        ax.Add(poly);
+        return poly;
     }
 
     // ================================================================ fields
@@ -593,11 +715,19 @@ public static class PlotFunctions
             c.Levels = ContourArtist.AutoLevels(zmin, zmax, Math.Max(n, 1));
         }
         if (!filled) c.LineStyle = "-";
-        if (a.Length > numeric.Length && Specs.IsText(a[numeric.Length]) && LineSpec.Parse(Specs.Text(a[numeric.Length])) is { } ls)
+        // then an optional LineSpec and the LineColor, LineWidth and LineStyle pairs
+        var next = numeric.Length;
+        if ((a.Length - next) % 2 == 1 && Specs.IsText(a[next]) && LineSpec.Parse(Specs.Text(a[next])) is { } ls)
         {
             if (ls.Color is { } col) c.Colors = new[] { col };
             if (ls.Line is { } st) c.LineStyle = st;
+            next++;
         }
+        var pairs = Pairs(a, next);
+        if (pairs.TryGetValue("linecolor", out var color) && !(Specs.IsText(color) && Specs.Text(color) == "flat"))
+            c.Colors = new[] { IsNone(color) ? SKColors.Transparent : Specs.Color(color) };
+        if (pairs.TryGetValue("linewidth", out var width)) c.LineWidth = D(width);
+        if (pairs.TryGetValue("linestyle", out var style)) c.LineStyle = Specs.Text(style);
         ax.Add(c);
         return c;
     }
@@ -720,8 +850,20 @@ public static class PlotFunctions
         double k = autoscale ? MatlabQuiverScale(x, y, u, v, m, n, scaleFactor) : 1;
         var ax = s.AxesForPlot();
         var q = new Quiver(x, y, u.Select(e => e * k).ToArray(), v.Select(e => e * k).ToArray()) { Color = SKColor.Parse(PlotSession.ColorOrder[0]) };
-        foreach (var arg in a.Skip(numeric.Count))
-            if (Specs.IsText(arg) && LineSpec.Parse(Specs.Text(arg)) is { Color: { } col }) q.Color = col;
+        // an optional line specification or 'off', then Name,Value pairs
+        for (int i = numeric.Count; i < a.Length; i++)
+        {
+            if (!Specs.IsText(a[i])) continue;
+            var name = Specs.Text(a[i]).ToLowerInvariant();
+            if (name is "color" or "linewidth" or "displayname" && i + 1 < a.Length)
+            {
+                var value = a[++i];
+                if (name == "color") q.Color = Specs.Color(value);
+                else if (name == "linewidth") q.LineWidth = D(value);
+                else q.Label = Specs.Text(value);
+            }
+            else if (LineSpec.Parse(name) is { Color: { } col }) q.Color = col;
+        }
         ax.Add(q);
         return q;
     }

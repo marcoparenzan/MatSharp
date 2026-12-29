@@ -50,7 +50,9 @@ static class Specs
     /// <summary>A colour from a letter/name, or an RGB triple in [0,1].</summary>
     public static SKColor Color(MValue v)
     {
-        if (v is Mat { IsChar: true } s) return NamedColor(s.AsString());
+        if (v is Mat { IsChar: true } s)
+            // "#rrggbb", as MATLAB takes it
+            return s.AsString() is { Length: 7 } hex && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit) ? SKColor.Parse(hex) : NamedColor(s.AsString());
         if (v is Mat { Numel: 3 or 4 } m && m.Re.All(x => x >= 0 && x <= 1)) return NDSharp.Plot.Colors.FromRgb(m.Re[0], m.Re[1], m.Re[2], m.Numel == 4 ? m.Re[3] : 1);
         throw new MatException("MATLAB:graphics:invalidColor", "Color must be a color name or an RGB triplet in the range [0,1].");
     }
