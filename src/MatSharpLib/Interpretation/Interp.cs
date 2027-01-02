@@ -380,6 +380,17 @@ public sealed partial class Interp
             case FieldAcc fa:
             {
                 string name = fa.Name ?? FieldName(Eval(fa.Dyn!));
+                if (cur is MObject handle)
+                {
+                    if (last) handle.SetMember(name, rhs);
+                    else
+                    {
+                        var inner = handle.GetMember(name);
+                        var changed = AssignInto(inner, chain, k + 1, rhs, deleting);
+                        if (!ReferenceEquals(inner, changed)) handle.SetMember(name, changed);
+                    }
+                    return handle;
+                }
                 MStruct s;
                 if (cur == null || (cur is Mat { Numel: 0 })) s = new MStruct();
                 else if (cur is MStruct cs) s = (MStruct)Excl(cs);
@@ -762,7 +773,15 @@ public sealed partial class Interp
                 }
                 if (DottedName(ix.Target) is { } dn && !IsVariableRoot(ix.Target))
                     return CallNamed(dn, EvalArgs(ix.Args, null, false).ToArray(), nargout).ToList();
-                var bases = EvalMulti(ix.Target, 1);
+                List<MValue> bases;
+                if (ix.Target is Field member && IsVariableRoot(member.Target))
+                {
+                    var owner = Eval(member.Target);
+                    if (owner is MObject handle && handle.HasMethod(member.Name))
+                        return handle.Invoke(member.Name, EvalArgs(ix.Args, null, false).ToArray(), nargout).ToList();
+                    bases = GetField(owner, member.Name);
+                }
+                else bases = EvalMulti(ix.Target, 1);
                 if (bases.Count == 0) throw new MatException("Indexing produced no results.");
                 var bse = bases[0];
                 if (bse is MFunc f) return CallFunc(f, EvalArgs(ix.Args, null, false).ToArray(), nargout).ToList();
@@ -811,6 +830,7 @@ public sealed partial class Interp
 
     static List<MValue> GetField(MValue b, string name)
     {
+        if (b is MObject handle) return new List<MValue>(1) { handle.GetMember(name) };
         if (b is MStruct s)
         {
             if (!s.Has(name)) throw new MatException("MATLAB:nonExistentField", $"Unrecognized field name \"{name}\".");

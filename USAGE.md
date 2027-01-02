@@ -118,6 +118,11 @@ engine.SetVariable("k", 3.0);
 Console.WriteLine(engine.CaptureOutput("disp(sum(y) * k)"));
 ```
 
+### Objects of the host
+
+`MatSharp.Interpreter` `0.1.1-net11-preview.17` and newer: derive from `MObject` to give a script an object it uses with a
+dot (`obj.name`, `obj.name = value`, `obj.method(a, b)`). It is a handle, not an array: keep several of them in a cell.
+
 ### Running scripts you do not fully trust
 
 Both limits are off by default. `MatSharp.Interpreter` `0.1.1-net11-preview.11` and newer:
